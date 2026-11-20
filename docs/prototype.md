@@ -164,6 +164,6 @@ See [`presets/metro-2-3.json`](../presets/metro-2-3.json) for a complete asymmet
 
 ## Running and checking the prototype
 
-Run `npm run dev` from the project root and open `http://127.0.0.1:5173`. No dependency installation or build step is needed. Run `npm test` for application, geometry and preset checks, and `npm run test:ui` for the supplied UI component checks.
+Run `npm install` once, then `npm run dev` from the project root and open `http://127.0.0.1:5173`. The development server compiles the JSX UI locally with esbuild. Run `npm test` for application, geometry and preset checks, and `npm run test:ui` for the supplied UI component checks. Run `npm run build` to create a static, offline-capable app in `dist/`, and `npm run preview` to serve that output locally.
 
 This remains a geometric browser prototype. The live design is held in memory until explicitly saved or exported; it is not integrated with the game or its passenger simulation.

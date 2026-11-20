@@ -1,0 +1,41 @@
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { jsxOptions } from "./jsx.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const output = path.join(root, "dist");
+await rm(output, { recursive: true, force: true });
+await mkdir(path.join(output, "src"), { recursive: true });
+await build({
+  ...jsxOptions,
+  absWorkingDir: root,
+  entryPoints: ["src/main.jsx"],
+  outfile: path.join(output, "src/main.js"),
+  bundle: true,
+  format: "esm",
+  packages: "external",
+  sourcemap: true,
+});
+await cp(path.join(root, "src/styles.css"), path.join(output, "src/styles.css"));
+// Include the original gallery and runtime assets, without development tools.
+await mkdir(path.join(output, "prototype-ui"), { recursive: true });
+for (const asset of [
+  "index.html",
+  "src",
+  "vendor",
+  "styles",
+  "fonts",
+  "example",
+  "THIRD_PARTY_NOTICES.txt",
+  "PROVENANCE.md",
+]) {
+  await cp(path.join(root, "prototype-ui", asset), path.join(output, "prototype-ui", asset), {
+    recursive: true,
+  });
+}
+await cp(path.join(root, "presets"), path.join(output, "presets"), { recursive: true });
+const html = await readFile(path.join(root, "index.html"), "utf8");
+await writeFile(path.join(output, "index.html"), html.replace("./src/main.jsx", "./src/main.js"));
+console.log("Built static app in dist/");

@@ -4,7 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/serve.mjs",
-    "test": "node --loader ./prototype-ui/scripts/react-loader.mjs --test tests/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs --dist",
+    "test": "node --loader ./scripts/react-loader.mjs --test tests/*.test.mjs",
     "test:ui": "npm --prefix prototype-ui test"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

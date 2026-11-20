@@ -1,14 +1,28 @@
 # Train interior designer
 
-Implements `docs/prototype.md` as a standalone, offline browser prototype. Uses the actual Subway Builder components, stylesheet, fonts and React runtime bundled in `prototype-ui`; no installation or build is needed.
+Implements `docs/prototype.md` as a standalone browser prototype. Uses the actual Subway Builder components, stylesheet, fonts and React runtime bundled in `prototype-ui`. The application UI is written in JSX, compiled locally with esbuild; no runtime network access is needed.
 
 With Node.js 18+:
 
 ```sh
+npm install
 npm run dev
 ```
 
 Open http://127.0.0.1:5173. Set `PORT` to use a different port. The original component gallery is available at `/prototype-ui/index.html`.
+
+The development server compiles `.jsx` modules on request; refresh the browser after editing. Development, tests and builds share esbuild's automatic JSX transform, which imports helpers from the bundled `react/jsx-runtime`. JSX files only need explicit React imports for APIs they use, such as hooks. After installing dependencies, development, tests and builds work offline.
+
+`src/app.jsx` composes the screen and keeps view preferences. Components in `src/components/` render the blueprint, configuration panels, presets toolbar, statistics and shared controls. `src/hooks/use-designer.js` handles layout edits, selection, copying and resets; `src/hooks/use-presets.js` handles preset actions and feedback. Geometry stays in `src/model.js`, while JSON validation and storage stay in `src/presets.js`.
+
+To create and preview a static build:
+
+```sh
+npm run build
+npm run preview
+```
+
+Serve the generated `dist/` directory with any static HTTP server. It includes the app, bundled React runtime, UI gallery, styles, fonts and preset examples; the static output needs no Node.js or JSX compiler. Use HTTP rather than opening `index.html` with `file://`.
 
 Select a section on side A (top) or side B (bottom) of the interior plan, then choose its seating arrangement. The two sides are independent, including their transverse seat counts. To copy a layout, select the destination, press **Copy from another section**, and click the source. **Copy to other side** applies the selected section to its opposite in the same bay; **Copy to all** applies it to every section. Copies limit seat counts to the destination’s available width. Sections also work with Tab and Enter/Space. Every numeric setting supports both a slider and a typed number input. Valid typed values apply immediately. Enter or leaving the input clamps drafts to the current range and snaps to the step; Escape restores the applied value. Blank or invalid entries revert without changing the layout. All parameters have reset controls; **Reset all** restores the initial design. State lasts until the page is refreshed.
 

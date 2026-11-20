@@ -1,8 +1,10 @@
 import { ASSUMPTIONS as A, DEFAULTS, DEFAULT_SECTION, PARAMETERS as P } from "./config.js";
+
 const EPS = 1e-8;
 const fit = (space, size) => Math.max(0, Math.floor((space + EPS) / size));
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const floorStep = (v, step) => Math.floor((v + EPS) / step) * step;
+
 export function normalize(raw) {
   const c = { ...DEFAULTS, ...raw };
   for (const key of Object.keys(DEFAULTS)) {

@@ -1,10 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import {App} from '../src/app.js';
+import {App} from '../src/app.jsx';
+import {Configuration, SectionEditor} from '../src/components/configuration.jsx';
+import {Panel} from '../src/components/controls.jsx';
+import {AppHeader, Assumptions, CarLayout, Statistics} from '../src/components/layout-summary.jsx';
+import {PresetsPanel} from '../src/components/presets-panel.jsx';
 import {Input, Slider} from '../prototype-ui/src/index.js';
 const internals = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
-const all = n => !n || typeof n !== 'object' ? [] : Array.isArray(n) ? n.flatMap(all) : [n, ...all(n.props?.children)];
+// Expand the app's stateless containers while retaining Field/NumberEntry and
+// bundled UI boundaries for their dedicated interaction checks below.
+const containers = new Set([Configuration, SectionEditor, Panel, AppHeader, Assumptions, CarLayout, Statistics, PresetsPanel]);
+const all = n => !n || typeof n !== 'object' ? [] : Array.isArray(n) ? n.flatMap(all)
+  : [n, ...all(containers.has(n.type) ? n.type(n.props) : n.props?.children)];
 function appHarness() {
   const states = []; let cursor = 0;
   const dispatcher = {useState(initial) {
