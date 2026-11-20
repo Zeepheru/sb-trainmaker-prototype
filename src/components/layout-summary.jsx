@@ -1,5 +1,5 @@
 import { Button, Card, CardContent, Label, Switch } from "../../prototype-ui/src/index.js";
-import { ASSUMPTIONS as A } from "../config.js";
+import { ASSUMPTIONS as A } from "../config.ts";
 import { fmt } from "../format.js";
 import { Blueprint } from "./blueprint.jsx";
 import { Panel } from "./controls.jsx";

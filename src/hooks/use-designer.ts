@@ -1,21 +1,23 @@
 import { useState } from "react";
-import { DEFAULTS, DEFAULT_OPTIONS, DEFAULT_SECTION } from "../config.js";
-import { calculate, limits, normalize } from "../model.js";
+import { DEFAULTS, DEFAULT_OPTIONS, DEFAULT_SECTION } from "../config.ts";
+import { calculate, limits, normalize } from "../model.ts";
+import type { LayoutOptions, Preset, SectionConfig, TrainConfig } from "../types.ts";
 
-const defaultSections = () => Array.from({ length: (DEFAULTS.doorCount + 1) * 2 }, () => ({ ...DEFAULT_SECTION }));
+const defaultSections = (): SectionConfig[] =>
+  Array.from({ length: (DEFAULTS.doorCount + 1) * 2 }, () => ({ ...DEFAULT_SECTION }));
 
 export function useDesigner() {
   const [revision, setRevision] = useState(0);
-  const [config, setConfig] = useState({ ...DEFAULTS });
+  const [config, setConfig] = useState<TrainConfig>({ ...DEFAULTS });
   const [sections, setSections] = useState(defaultSections);
-  const [options, setOptions] = useState({ ...DEFAULT_OPTIONS });
+  const [options, setOptions] = useState<LayoutOptions>({ ...DEFAULT_OPTIONS });
   const [selected, setSelected] = useState(0);
   const [copyMode, setCopyMode] = useState(false);
   const [message, setMessage] = useState("Section A1 selected.");
   const layout = calculate(config, sections, options.standingAllowed);
   const section = layout.sections[selected];
   const bounds = limits(config);
-  function applyPreset(preset) {
+  function applyPreset(preset: Preset) {
     setConfig(preset.config);
     setSections(preset.sections);
     setOptions(preset.options);
@@ -24,12 +26,16 @@ export function useDesigner() {
     setRevision((n) => n + 1);
     setMessage("Section A1 selected.");
   }
-  function commit(nextConfig, nextSections, preferredIndex = selected) {
+  function commit(
+    nextConfig: TrainConfig,
+    nextSections: readonly SectionConfig[],
+    preferredIndex = selected,
+  ) {
     const resolved = calculate(nextConfig, nextSections, true, preferredIndex);
     setConfig(nextConfig);
     setSections(resolved.sections.map((s) => ({ ...s.config })));
   }
-  function updateConfig(name, value) {
+  function updateConfig(name: keyof TrainConfig, value: number) {
     const next = normalize({ ...config, [name]: value });
     commit(next, sections);
     setSelected((i) => Math.min(Math.floor(i / 2), next.doorCount) * 2 + (i % 2));
@@ -44,13 +50,13 @@ export function useDesigner() {
       setMessage("End occupied lengths adjusted to stop at the nearest doors.");
     }
   }
-  function updateSection(patch) {
+  function updateSection(patch: Partial<SectionConfig>) {
     commit(
       config,
       sections.map((s, i) => (i === selected ? { ...s, ...patch } : s)),
     );
   }
-  function copyTo(allSections) {
+  function copyTo(allSections: boolean) {
     const otherSide = selected ^ 1;
     commit(
       config,
@@ -61,7 +67,7 @@ export function useDesigner() {
       `Copied section ${section.label} to ${allSections ? "all sections" : layout.sections[otherSide].label}. Layouts adapt to the available width.`,
     );
   }
-  function pickSection(index) {
+  function pickSection(index: number) {
     if (copyMode) {
       if (index === selected) {
         setMessage("Choose a different section to copy from.");
@@ -84,18 +90,39 @@ export function useDesigner() {
     setCopyMode(false);
     setMessage("All parameters reset to defaults.");
   }
-  function updateOption(name, value) {
+  function updateOption(name: keyof LayoutOptions, value: boolean) {
     setOptions((current) => ({ ...current, [name]: value }));
   }
   function toggleCopyMode() {
     setCopyMode((current) => !current);
   }
   function resetSection() {
-    updateSection({ ...DEFAULT_SECTION, seatsPerRow: Math.min(DEFAULT_SECTION.seatsPerRow, section.maxSeats) });
+    updateSection({
+      ...DEFAULT_SECTION,
+      seatsPerRow: Math.min(DEFAULT_SECTION.seatsPerRow, section.maxSeats),
+    });
     setCopyMode(false);
   }
   return {
-    config, options, selected, copyMode, message, revision, layout, section, bounds,
-    updateConfig, updateSection, updateOption, copyTo, pickSection, toggleCopyMode, resetSection, resetAll, applyPreset,
+    config,
+    options,
+    selected,
+    copyMode,
+    message,
+    revision,
+    layout,
+    section,
+    bounds,
+    updateConfig,
+    updateSection,
+    updateOption,
+    copyTo,
+    pickSection,
+    toggleCopyMode,
+    resetSection,
+    resetAll,
+    applyPreset,
   };
 }
+
+export type Designer = ReturnType<typeof useDesigner>;

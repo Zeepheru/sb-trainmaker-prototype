@@ -1,3 +1,12 @@
+import type {
+  LayoutOptions,
+  Parameter,
+  ParameterName,
+  SectionConfig,
+  SeatingType,
+  TrainConfig,
+} from "./types.ts";
+
 // Distances are in metres; standing density is in passengers per square metre. Ranges and modelling assumptions live here.
 export const PARAMETERS = {
   length: { label: "Car length", min: 12, max: 30, step: 0.1, default: 20, unit: "m" },
@@ -14,7 +23,7 @@ export const PARAMETERS = {
   standingDensity: { label: "Standing density", min: 3, max: 8, step: 1, default: 4, unit: "pax/m²" },
   occupiedWidth: { label: "Occupied width", min: 0.3, max: 2.4, step: 0.05, default: 0.8, unit: "m" },
   seatsPerRow: { label: "Seats per row", min: 1, max: 3, step: 1, default: 2, unit: "" },
-};
+} satisfies Record<ParameterName, Parameter>;
 export const ASSUMPTIONS = {
   wall: 0.1, // wall thicknesss
   seatDepth: 0.5,
@@ -28,15 +37,21 @@ export const SEATING_TYPES = {
   longitudinal: "Longitudinal",
   transverse: "Transverse (same direction)",
   box: "Transverse (box)",
-};
-export const DEFAULT_SECTION = {
+} satisfies Record<SeatingType, string>;
+export const DEFAULT_SECTION: SectionConfig = {
   type: "longitudinal",
   seatsPerRow: PARAMETERS.seatsPerRow.default,
   occupiedWidth: PARAMETERS.occupiedWidth.default,
 };
-export const DEFAULTS = Object.fromEntries(
-  Object.entries(PARAMETERS)
-    .filter(([key]) => !["seatsPerRow", "occupiedWidth"].includes(key))
-    .map(([key, p]) => [key, p.default]),
-);
-export const DEFAULT_OPTIONS = { standingAllowed: true, showStanding: true, showGangways: false };
+function defaultValues<K extends string>(parameters: Record<K, Parameter>): Record<K, number> {
+  return Object.fromEntries(
+    (Object.keys(parameters) as K[]).map((key) => [key, parameters[key].default]),
+  ) as Record<K, number>;
+}
+const { seatsPerRow: _seatsPerRow, occupiedWidth: _occupiedWidth, ...trainParameters } = PARAMETERS;
+export const DEFAULTS: TrainConfig = defaultValues(trainParameters);
+export const DEFAULT_OPTIONS: LayoutOptions = {
+  standingAllowed: true,
+  showStanding: true,
+  showGangways: false,
+};

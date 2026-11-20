@@ -2,13 +2,15 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { compileJSX } from "./jsx.mjs";
+import { compileModule, needsCompilation } from "./jsx.mjs";
 const preview = process.argv.includes("--dist");
 const root = fileURLToPath(new URL(preview ? "../dist/" : "../", import.meta.url));
 const mime = {
   ".html": "text/html",
   ".js": "text/javascript",
   ".jsx": "text/javascript",
+  ".ts": "text/javascript",
+  ".tsx": "text/javascript",
   ".css": "text/css",
   ".otf": "font/otf",
   ".json": "application/json",
@@ -24,7 +26,7 @@ http
         return;
       }
       let bytes = await fs.readFile(file);
-      if (!preview && path.extname(file) === ".jsx") bytes = await compileJSX(bytes.toString(), file);
+      if (!preview && needsCompilation(file)) bytes = await compileModule(bytes.toString(), file);
       res
         .writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" })
         .end(bytes);

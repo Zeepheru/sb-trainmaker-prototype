@@ -1,5 +1,5 @@
 import { Button, Label } from "../../prototype-ui/src/index.js";
-import { DEFAULT_OPTIONS, DEFAULT_SECTION, SEATING_TYPES } from "../config.js";
+import { DEFAULT_OPTIONS, DEFAULT_SECTION, SEATING_TYPES } from "../config.ts";
 import { fmt } from "../format.js";
 import { Field, Panel, Toggle } from "./controls.jsx";
 

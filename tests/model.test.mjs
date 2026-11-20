@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ASSUMPTIONS as A, DEFAULTS, PARAMETERS as P } from "../src/config.js";
-import { calculate, limits, normalize, rectangleUnionArea, resolveBay } from "../src/model.js";
+import { ASSUMPTIONS as A, DEFAULTS, PARAMETERS as P } from "../src/config.ts";
+import { calculate, limits, normalize, rectangleUnionArea, resolveBay } from "../src/model.ts";
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
 const configs = (c, type, seatsPerRow = 2) =>
   Array.from({ length: (c.doorCount + 1) * 2 }, () => ({ type, seatsPerRow }));

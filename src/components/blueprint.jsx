@@ -1,4 +1,4 @@
-import { ASSUMPTIONS as A, PARAMETERS as P, SEATING_TYPES } from "../config.js";
+import { ASSUMPTIONS as A, PARAMETERS as P, SEATING_TYPES } from "../config.ts";
 import { fmt } from "../format.js";
 
 const line = (x1, y1, x2, y2, props = {}) => <line x1={x1} y1={y1} x2={x2} y2={y2} {...props} />;

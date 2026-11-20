@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {DEFAULTS, DEFAULT_SECTION, DEFAULT_OPTIONS} from '../src/config.js';
-import {calculate} from '../src/model.js';
-import {validatePreset, parsePreset, serializePreset, presetFilename, readPresetLibrary, writePresetLibrary} from '../src/presets.js';
+import {DEFAULTS, DEFAULT_SECTION, DEFAULT_OPTIONS} from '../src/config.ts';
+import {calculate} from '../src/model.ts';
+import {validatePreset, parsePreset, serializePreset, presetFilename, readPresetLibrary, writePresetLibrary} from '../src/presets.ts';
 
 test('asymmetric layouts, global settings and options survive a JSON round trip', () => {
   const config = {...DEFAULTS, width: 3.2, doorCount: 4, standingDensity: 5};

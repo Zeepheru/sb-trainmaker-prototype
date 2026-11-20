@@ -25,7 +25,9 @@ Every numeric setting supports both a slider and a typed input, with a reset act
 
 ## Configuration and ranges
 
-Keep ranges, defaults and fixed modelling assumptions in [`src/config.js`](../src/config.js), separate from geometry and capacity calculations in [`src/model.js`](../src/model.js). Distances are in metres unless stated otherwise. The following are the current static ranges; geometry can impose tighter limits.
+Keep ranges, defaults and fixed modelling assumptions in [`src/config.ts`](../src/config.ts), separate from geometry and capacity calculations in [`src/model.ts`](../src/model.ts). Distances are in metres unless stated otherwise. The following are the current static ranges; geometry can impose tighter limits.
+
+The data layer uses strict TypeScript. Shared contracts in [`src/types.ts`](../src/types.ts) describe global configuration, section settings, seating types, geometry, calculated capacity, view options and versioned presets. The configuration, geometry model, preset validation/storage and editor/preset state hooks are checked together. JSON input remains `unknown` until runtime validation succeeds; TypeScript does not replace file validation. Presentation components remain JSX.
 
 | Setting / JSON key                            | Range                                 | Step   | Default         |
 | --------------------------------------------- | ------------------------------------- | ------ | --------------- |
@@ -89,7 +91,7 @@ Changing car width, seat width, aisle width or a section's arrangement may reduc
 
 ### Seat assumptions
 
-The current fixed assumptions in `src/config.js` are:
+The current fixed assumptions in `src/config.ts` are:
 
 - Seat depth: 500 mm.
 - Seat-edge clearance: `ASSUMPTIONS.seatEdgeClearance`, currently 250 mm. Reserve it toward the aisle beyond longitudinal seat edges and in front of the leading forward-facing row of same-direction transverse seating. This space is excluded from standing area.
@@ -166,6 +168,6 @@ See [`presets/metro-2-3.json`](../presets/metro-2-3.json) for a complete asymmet
 
 ## Running and checking the prototype
 
-Run `npm install` once, then `npm run dev` from the project root and open `http://127.0.0.1:5173`. The development server compiles the JSX UI locally with esbuild. Run `npm test` for application, geometry and preset checks, and `npm run test:ui` for the supplied UI component checks. Run `npm run build` to create a static, offline-capable app in `dist/`, and `npm run preview` to serve that output locally.
+Run `npm install` once, then `npm run dev` from the project root and open `http://127.0.0.1:5173`. The development server compiles JSX and TypeScript locally with esbuild, using the same transformation as application tests. Run `npm run typecheck` for strict TypeScript checks, `npm test` for application, geometry and preset checks, and `npm run test:ui` for the supplied UI component checks. Run `npm run build` to type-check and create a static, offline-capable app in `dist/`, and `npm run preview` to serve that output locally. TypeScript and React typings are development dependencies; the bundled browser runtime is unchanged.
 
 This remains a geometric browser prototype. The live design is held in memory until explicitly saved or exported; it is not integrated with the game or its passenger simulation.

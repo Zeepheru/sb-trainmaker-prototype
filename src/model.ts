@@ -1,27 +1,44 @@
-import { ASSUMPTIONS as A, DEFAULTS, DEFAULT_SECTION, PARAMETERS as P } from "./config.js";
+import type {
+  BayLayout,
+  ConfigLimits,
+  EndArea,
+  Facing,
+  FixedEndArea,
+  Layout,
+  Rectangle,
+  Seat,
+  SectionConfig,
+  SectionLayout,
+  Side,
+  TrainConfig,
+} from "./types.ts";
+import { ASSUMPTIONS as A, DEFAULTS, DEFAULT_SECTION, PARAMETERS as P } from "./config.ts";
 
 const EPS = 1e-8;
-const fit = (space, size) => Math.max(0, Math.floor((space + EPS) / size));
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const floorStep = (v, step) => Math.floor((v + EPS) / step) * step;
+const fit = (space: number, size: number) => Math.max(0, Math.floor((space + EPS) / size));
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const floorStep = (v: number, step: number) => Math.floor((v + EPS) / step) * step;
 
-export function normalize(raw) {
+export function normalize(raw: Partial<TrainConfig> = {}): TrainConfig {
   const c = { ...DEFAULTS, ...raw };
-  for (const key of Object.keys(DEFAULTS)) {
+  for (const key of Object.keys(DEFAULTS) as (keyof TrainConfig)[]) {
     const p = P[key];
     c[key] = clamp(Number.isFinite(c[key]) ? c[key] : p.default, p.min, p.max);
     c[key] = Number((Math.round(c[key] / p.step) * p.step).toFixed(4));
   }
   c.doorOffset = Math.min(
     c.doorOffset,
-    floorStep((c.length - c.doorCount * P.doorWidth.min - (c.doorCount - 1) * A.minSection) / 2, P.doorOffset.step),
+    floorStep(
+      (c.length - c.doorCount * P.doorWidth.min - (c.doorCount - 1) * A.minSection) / 2,
+      P.doorOffset.step,
+    ),
   );
   c.doorWidth = Math.min(c.doorWidth, limits(c).doorWidth);
   c.aisleWidth = Math.min(c.aisleWidth, limits(c).aisleWidth);
-  for (const key of ["endLength", "gangwayWidth"]) c[key] = Math.min(c[key], limits(c)[key]);
+  for (const key of ["endLength", "gangwayWidth"] as const) c[key] = Math.min(c[key], limits(c)[key]);
   return c;
 }
-export function limits(c) {
+export function limits(c: TrainConfig): ConfigLimits {
   const n = c.doorCount;
   return {
     endLength: Number(floorStep(c.doorOffset - A.wall, P.endLength.step).toFixed(4)),
@@ -33,7 +50,10 @@ export function limits(c) {
         floorStep(c.width - 2 * A.wall - 2 * Math.max(A.seatDepth, c.seatWidth), P.aisleWidth.step),
       ).toFixed(4),
     ),
-    doorCount: Math.min(P.doorCount.max, fit(c.length - 2 * c.doorOffset + A.minSection, c.doorWidth + A.minSection)),
+    doorCount: Math.min(
+      P.doorCount.max,
+      fit(c.length - 2 * c.doorOffset + A.minSection, c.doorWidth + A.minSection),
+    ),
     doorOffset: Math.min(
       P.doorOffset.max,
       floorStep((c.length - n * c.doorWidth - (n - 1) * A.minSection) / 2, P.doorOffset.step),
@@ -44,7 +64,7 @@ export function limits(c) {
     ),
   };
 }
-export function sectionConfig(section) {
+export function sectionConfig(section: Partial<SectionConfig> = {}): SectionConfig {
   const result = { ...DEFAULT_SECTION, ...section };
   result.seatsPerRow = clamp(
     Math.round(Number.isFinite(result.seatsPerRow) ? result.seatsPerRow : DEFAULT_SECTION.seatsPerRow),
@@ -61,8 +81,8 @@ export function sectionConfig(section) {
   );
   return result;
 }
-const transverse = (s) => ["transverse", "box"].includes(s.type);
-const requiredDepth = (c, s) =>
+const transverse = (s: SectionConfig) => ["transverse", "box"].includes(s.type);
+const requiredDepth = (c: TrainConfig, s: SectionConfig) =>
   transverse(s)
     ? s.seatsPerRow * c.seatWidth
     : s.type === "longitudinal"
@@ -73,8 +93,12 @@ const requiredDepth = (c, s) =>
 
 // Resolve both sides together, preserving the minimum aisle between seats
 // and fixtures. Empty sections do not reserve any width.
-export function resolveBay(c, pair = [], preferredSide) {
-  const sections = [sectionConfig(pair[0]), sectionConfig(pair[1])];
+export function resolveBay(
+  c: TrainConfig,
+  pair: readonly Partial<SectionConfig>[] = [],
+  preferredSide?: Side,
+): BayLayout {
+  const sections: [SectionConfig, SectionConfig] = [sectionConfig(pair[0]), sectionConfig(pair[1])];
   const innerWidth = c.width - 2 * A.wall;
   const requested = Number.isFinite(c.aisleWidth) ? c.aisleWidth : DEFAULTS.aisleWidth;
   const minimumWidth = Number(
@@ -87,15 +111,18 @@ export function resolveBay(c, pair = [], preferredSide) {
   const budget = innerWidth - minimumWidth;
   // Keep the edited side where possible; otherwise reduce the larger bank first.
   while (sections.reduce((sum, s) => sum + requiredDepth(c, s), 0) > budget + EPS) {
-    const candidates = [0, 1].filter((side) =>
+    const candidates = ([0, 1] as const).filter((side) =>
       transverse(sections[side])
         ? sections[side].seatsPerRow > 1
         : sections[side].type === "occupied" && sections[side].occupiedWidth > P.occupiedWidth.min + EPS,
     );
-    const other = preferredSide === undefined ? undefined : 1 - preferredSide;
-    const side = candidates.includes(other)
-      ? other
-      : candidates.sort((a, b) => requiredDepth(c, sections[b]) - requiredDepth(c, sections[a]) || b - a)[0];
+    const other = preferredSide === undefined ? undefined : preferredSide === 0 ? 1 : 0;
+    const side =
+      other !== undefined && candidates.includes(other)
+        ? other
+        : candidates.sort(
+            (a, b) => requiredDepth(c, sections[b]) - requiredDepth(c, sections[a]) || b - a,
+          )[0];
     if (side === undefined) break;
     if (transverse(sections[side])) sections[side].seatsPerRow--;
     else
@@ -112,7 +139,10 @@ export function resolveBay(c, pair = [], preferredSide) {
   );
   const center = clamp((start + end) / 2, A.wall + reserved[0], c.width - A.wall - reserved[1]);
   const maxSeats = sections.map((s, side) =>
-    Math.min(P.seatsPerRow.max, fit(innerWidth - minimumWidth - requiredDepth(c, sections[1 - side]), c.seatWidth)),
+    Math.min(
+      P.seatsPerRow.max,
+      fit(innerWidth - minimumWidth - requiredDepth(c, sections[1 - side]), c.seatWidth),
+    ),
   );
   const maxOccupiedWidths = sections.map((s, side) =>
     Number(
@@ -137,7 +167,7 @@ export function resolveBay(c, pair = [], preferredSide) {
 }
 // Count the union of exclusion footprints so any overlapping reserved
 // clearances are deducted only once from standing space.
-export function rectangleUnionArea(rectangles) {
+export function rectangleUnionArea(rectangles: readonly Rectangle[]): number {
   const rects = rectangles.filter((r) => r.width > EPS && r.height > EPS);
   const xs = [...new Set(rects.flatMap((r) => [r.x, r.x + r.width]))].sort((a, b) => a - b);
   let area = 0;
@@ -156,7 +186,12 @@ export function rectangleUnionArea(rectangles) {
   }
   return area;
 }
-export function calculate(c, configs = [], standingAllowed = true, preferredIndex) {
+export function calculate(
+  c: TrainConfig,
+  configs: readonly Partial<SectionConfig>[] = [],
+  standingAllowed = true,
+  preferredIndex?: number,
+): Layout {
   const innerWidth = c.width - 2 * A.wall;
   const innerLength = c.length - 2 * A.wall;
   const doors = Array.from({ length: c.doorCount }, (_, i) => ({
@@ -167,10 +202,12 @@ export function calculate(c, configs = [], standingAllowed = true, preferredInde
     resolveBay(
       c,
       configs.slice(i * 2, i * 2 + 2),
-      Math.floor(preferredIndex / 2) === i ? preferredIndex % 2 : undefined,
+      preferredIndex !== undefined && Math.floor(preferredIndex / 2) === i
+        ? ((preferredIndex % 2) as Side)
+        : undefined,
     ),
   );
-  const endAreas = [0, 1].map((index) => {
+  const endAreas: EndArea[] = ([0, 1] as const).map((index) => {
     const length = clamp(c.endLength ?? 0, 0, c.doorOffset - A.wall);
     const gangwayWidth = Math.min(c.gangwayWidth ?? P.gangwayWidth.default, innerWidth);
     const width = Math.min(innerWidth, Math.max(gangwayWidth, c.aisleWidth));
@@ -190,15 +227,15 @@ export function calculate(c, configs = [], standingAllowed = true, preferredInde
   // endAreas describe the clear passage; the fixed occupied rectangles are
   // the two side strips outside it, never the middle of the car.
   const fixedOccupied = endAreas
-    .flatMap((r) => [
+    .flatMap<FixedEndArea>((r) => [
       { ...r, side: 0, y: A.wall, height: Math.max(0, r.y - A.wall) },
       { ...r, side: 1, y: r.y + r.height, height: Math.max(0, c.width - A.wall - r.y - r.height) },
     ])
     .filter((r) => r.width > EPS && r.height > EPS);
   // Interleave the two sides of each bay so resizing preserves bay + side.
-  const sections = Array.from({ length: (doors.length + 1) * 2 }, (_, index) => {
+  const sections = Array.from({ length: (doors.length + 1) * 2 }, (_, index): SectionLayout => {
     const i = Math.floor(index / 2),
-      side = index % 2;
+      side = (index % 2) as Side;
     const aisle = bays[i];
     const sideY = side === 0 ? A.wall : aisle.center;
     const sideWidth = side === 0 ? aisle.center - A.wall : c.width - A.wall - aisle.center;
@@ -211,24 +248,29 @@ export function calculate(c, configs = [], standingAllowed = true, preferredInde
     const config = aisle.sections[side];
     const usableStart = start,
       usableLength = length;
-    const seats = [],
-      occupied = [];
-    const rect = (x, y, w, h) => ({ x, y, width: w, height: h });
-    const addRow = (x, count, facing) => {
+    const seats: Seat[] = [],
+      occupied: Rectangle[] = [];
+    const rect = (x: number, y: number, w: number, h: number): Rectangle => ({ x, y, width: w, height: h });
+    const addRow = (x: number, count: number, facing: Facing) => {
       for (let j = 0; j < count; j++) {
         const y = side === 0 ? A.wall + j * c.seatWidth : c.width - A.wall - (j + 1) * c.seatWidth;
         seats.push({ ...rect(x, y, A.seatDepth, c.seatWidth), facing });
       }
     };
     if (config.type === "occupied")
-      occupied.push(rect(usableStart, side === 0 ? A.wall : c.width - A.wall - sideDepth, usableLength, sideDepth));
+      occupied.push(
+        rect(usableStart, side === 0 ? A.wall : c.width - A.wall - sideDepth, usableLength, sideDepth),
+      );
     if (config.type === "longitudinal") {
       const count = fit(usableLength, c.seatWidth);
       if (count > 0) {
         const x = usableStart + (usableLength - count * c.seatWidth) / 2;
         const y = side === 0 ? A.wall : c.width - A.wall - A.seatDepth;
         for (let j = 0; j < count; j++)
-          seats.push({ ...rect(x + j * c.seatWidth, y, c.seatWidth, A.seatDepth), facing: side === 0 ? "down" : "up" });
+          seats.push({
+            ...rect(x + j * c.seatWidth, y, c.seatWidth, A.seatDepth),
+            facing: side === 0 ? "down" : "up",
+          });
         occupied.push(
           rect(
             x,
@@ -263,7 +305,9 @@ export function calculate(c, configs = [], standingAllowed = true, preferredInde
         if (config.type === "box") addRow(x + row * moduleLength + A.seatDepth + A.boxGap, count, "left");
       }
       if (used > 0) {
-        occupied.push(rect(x, side === 0 ? A.wall : c.width - A.wall - count * c.seatWidth, used, count * c.seatWidth));
+        occupied.push(
+          rect(x, side === 0 ? A.wall : c.width - A.wall - count * c.seatWidth, used, count * c.seatWidth),
+        );
       }
     }
     const sectionRect = { x: start, y: sideY, width: length, height: sideWidth };

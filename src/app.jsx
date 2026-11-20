@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Configuration } from "./components/configuration.jsx";
 import { AppHeader, Assumptions, CarLayout, Statistics } from "./components/layout-summary.jsx";
 import { PresetsPanel } from "./components/presets-panel.jsx";
-import { useDesigner } from "./hooks/use-designer.js";
-import { usePresets } from "./hooks/use-presets.js";
+import { useDesigner } from "./hooks/use-designer.ts";
+import { usePresets } from "./hooks/use-presets.ts";
 
 export function App() {
   const [compact, setCompact] = useState(false);

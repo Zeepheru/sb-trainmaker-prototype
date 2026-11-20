@@ -11,7 +11,7 @@ import {
   Slider,
   Switch,
 } from "../../prototype-ui/src/index.js";
-import { PARAMETERS as P } from "../config.js";
+import { PARAMETERS as P } from "../config.ts";
 
 export const Panel = ({ title, description, children, collapse, ...props }) => (
   <Card {...props}>
