@@ -15,6 +15,8 @@ The development server compiles `.jsx`, `.ts` and `.tsx` modules on request; ref
 
 `src/app.jsx` composes the screen and keeps view preferences. Components in `src/components/` render the blueprint, configuration panels, presets toolbar, statistics and shared controls. `src/hooks/use-designer.ts` handles layout edits, selection, copying and resets; `src/hooks/use-presets.ts` handles preset actions and feedback. Geometry stays in `src/model.ts`, while JSON validation and storage stay in `src/presets.ts`.
 
+Click outside seating sections and their configuration panel to deselect and cancel copy mode. The panel shows **No section selected** until you choose a section again. Clicking inside the section editor preserves selection; deselecting leaves the layout unchanged.
+
 The configuration, geometry model, presets and state hooks use strict TypeScript, with shared data contracts in `src/types.ts`. Imported JSON is validated at runtime before it becomes typed preset data. UI components remain JSX. Run `npm run typecheck` to check the TypeScript modules; `npm run build` also runs this check before bundling. TypeScript and React type definitions are development dependencies; the browser continues to use the bundled React 18 runtime.
 
 To create and preview a static build:

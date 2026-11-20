@@ -50,19 +50,29 @@ export function Configuration({ designer, compact, collapsedPanels, onTogglePane
         <div className='fields'>{["doorCount", "doorOffset", "doorWidth"].map(field)}</div>
       </Panel>
       <Panel
-        title={`Section ${section.label}`}
-        description={`${fmt(section.length)} m long · ${fmt(section.depth)} m layout depth · ${section.seats.length} seats · ${fmt(section.standingArea)} m² standing`}
+        title={section ? `Section ${section.label}` : "Seating section"}
+        description={section
+          ? `${fmt(section.length)} m long · ${fmt(section.depth)} m layout depth · ${section.seats.length} seats · ${fmt(section.standingArea)} m² standing`
+          : undefined}
         collapse={panelState("section")}
+        data-section-selection={true}
       >
-        <SectionEditor
-          section={section}
-          compact={compact}
-          copyMode={copyMode}
-          onChange={updateSection}
-          onCopyTo={copyTo}
-          onToggleCopyMode={toggleCopyMode}
-          onReset={resetSection}
-        />
+        {section ? (
+          <SectionEditor
+            section={section}
+            compact={compact}
+            copyMode={copyMode}
+            onChange={updateSection}
+            onCopyTo={copyTo}
+            onToggleCopyMode={toggleCopyMode}
+            onReset={resetSection}
+          />
+        ) : (
+          <div className='fields'>
+            <p>No section selected.</p>
+            <p className='help'>Click a seating section in the interior plan to edit it.</p>
+          </div>
+        )}
       </Panel>
       <Panel
         title="Seats & standing"

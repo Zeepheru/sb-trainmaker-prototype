@@ -60,6 +60,8 @@ A **bay** is the longitudinal space between two doors, or between an end door an
 
 Click a section to select and edit it. Sections also support Tab navigation and Enter/Space selection. Their arrangement is uniform within the available length; seats or complete seating modules must fit in that length.
 
+Click outside seating sections and their configuration panel to deselect. This clears the highlight and cancels copy mode without changing the layout. The **Seating section** panel then shows **No section selected** and a prompt to choose a section, with editing and copy controls hidden. Clicking controls or headings within that panel preserves selection. Global configuration changes preserve an empty selection; clicking or keyboard-selecting a section restores its editor. Panel collapse state is retained.
+
 | Section type / JSON value                 | Behaviour                                                                                                                                 |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Empty / `empty`                           | No seating or fixtures; floor remains available for standing.                                                                             |

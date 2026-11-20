@@ -11,11 +11,11 @@ export function useDesigner() {
   const [config, setConfig] = useState<TrainConfig>({ ...DEFAULTS });
   const [sections, setSections] = useState(defaultSections);
   const [options, setOptions] = useState<LayoutOptions>({ ...DEFAULT_OPTIONS });
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState<number | null>(0);
   const [copyMode, setCopyMode] = useState(false);
   const [message, setMessage] = useState("Section A1 selected.");
   const layout = calculate(config, sections, options.standingAllowed);
-  const section = layout.sections[selected];
+  const section = selected === null ? null : layout.sections[selected];
   const bounds = limits(config);
   function applyPreset(preset: Preset) {
     setConfig(preset.config);
@@ -31,14 +31,14 @@ export function useDesigner() {
     nextSections: readonly SectionConfig[],
     preferredIndex = selected,
   ) {
-    const resolved = calculate(nextConfig, nextSections, true, preferredIndex);
+    const resolved = calculate(nextConfig, nextSections, true, preferredIndex ?? undefined);
     setConfig(nextConfig);
     setSections(resolved.sections.map((s) => ({ ...s.config })));
   }
   function updateConfig(name: keyof TrainConfig, value: number) {
     const next = normalize({ ...config, [name]: value });
     commit(next, sections);
-    setSelected((i) => Math.min(Math.floor(i / 2), next.doorCount) * 2 + (i % 2));
+    setSelected((i) => (i === null ? null : Math.min(Math.floor(i / 2), next.doorCount) * 2 + (i % 2)));
     setCopyMode(false);
     if (
       (next.doorOffset !== config.doorOffset && name !== "doorOffset") ||
@@ -51,12 +51,14 @@ export function useDesigner() {
     }
   }
   function updateSection(patch: Partial<SectionConfig>) {
+    if (selected === null) return;
     commit(
       config,
       sections.map((s, i) => (i === selected ? { ...s, ...patch } : s)),
     );
   }
   function copyTo(allSections: boolean) {
+    if (selected === null || !section) return;
     const otherSide = selected ^ 1;
     commit(
       config,
@@ -68,7 +70,7 @@ export function useDesigner() {
     );
   }
   function pickSection(index: number) {
-    if (copyMode) {
+    if (copyMode && section) {
       if (index === selected) {
         setMessage("Choose a different section to copy from.");
         return;
@@ -94,14 +96,21 @@ export function useDesigner() {
     setOptions((current) => ({ ...current, [name]: value }));
   }
   function toggleCopyMode() {
+    if (!section) return;
     setCopyMode((current) => !current);
   }
   function resetSection() {
+    if (!section) return;
     updateSection({
       ...DEFAULT_SECTION,
       seatsPerRow: Math.min(DEFAULT_SECTION.seatsPerRow, section.maxSeats),
     });
     setCopyMode(false);
+  }
+  function deselectSection() {
+    setSelected(null);
+    setCopyMode(false);
+    setMessage("No section selected.");
   }
   return {
     config,
@@ -118,6 +127,7 @@ export function useDesigner() {
     updateOption,
     copyTo,
     pickSection,
+    deselectSection,
     toggleCopyMode,
     resetSection,
     resetAll,

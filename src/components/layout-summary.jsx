@@ -24,7 +24,7 @@ export function AppHeader({ compact, setCompact, resetAll }) {
 
 export function CarLayout({ config, layout, selected, section, copyMode, pickSection, options, message }) {
   return (
-    <Panel title="Car layout">
+    <Panel title='Car layout'>
       <Blueprint
         config={config}
         layout={layout}
@@ -53,7 +53,7 @@ export function CarLayout({ config, layout, selected, section, copyMode, pickSec
         </span>
       </div>
       <p className='status' role='status'>
-        {copyMode
+        {copyMode && section
           ? `Section ${section.label} is the target. Click another section to copy its arrangement here.`
           : message}
       </p>
@@ -92,19 +92,19 @@ export function Assumptions() {
     <details className='assumptions'>
       <summary>Calculation assumptions</summary>
       <p>
-        Standing area is interior floor area minus seating footprints, reserved seat clearances and occupied
-        footprints. Door vestibules and unused section length count as standing area. Standing capacity is the usable
-        standing area multiplied by standing density, rounded down to whole passengers. Total capacity adds one
-        passenger per seat. Turning standing off sets standing area and standing capacity to zero.
+        Standing area is interior floor area minus seating footprints, reserved seat clearances and occupied footprints.
+        Door vestibules and unused section length count as standing area. Standing capacity is the usable standing area
+        multiplied by standing density, rounded down to whole passengers. Total capacity adds one passenger per seat.
+        Turning standing off sets standing area and standing capacity to zero.
       </p>
       <p>
         {`Seat depth is 500 mm. Seat-edge clearance is ${A.seatEdgeClearance * 1000} mm: toward the aisle for longitudinal seats and ahead of the leading forward-facing row for same-direction transverse seats. This clearance stays inside the bay and is excluded from standing space. Same-direction transverse seating also reserves the space between its rows; box seating reserves ${A.boxGap * 1000} mm between facing seat edges. The global minimum aisle width limits seating in every bay. The aisle offset and selection boundary are calculated from the widths of those layouts. Standing area uses the actual unoccupied floor, without subtracting a separate aisle strip. Copies adapt seat counts and occupied widths to the destination bay. Box layouts use the same seats-per-row setting. Occupied sections use their configured width measured from the wall, preserving the minimum aisle width.`}
       </p>
       <p>
-        Each end is a separate occupied–passage–occupied section. Its passage stays centered and is the greater of
+        Each end is a separate occupied-passage-occupied section. Its passage stays centered and is the greater of
         gangway width and minimum aisle width. End sections cannot be selected and remain occupied along the sides
-        regardless of gangway visibility. Adjacent seating bays, including their aisle and selection bounds, stop at
-        the end-section edge. The clear end passage counts toward standing capacity separately from the seating bays.
+        regardless of gangway visibility. Adjacent seating bays, including their aisle and selection bounds, stop at the
+        end-section edge. The clear end passage counts toward standing capacity separately from the seating bays.
       </p>
       <p>
         Each bay has two independent sections: side A at the top and side B at the bottom of the plan. Seat rows and

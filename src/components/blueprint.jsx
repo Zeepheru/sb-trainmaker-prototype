@@ -72,6 +72,7 @@ export function Blueprint({ config: c, layout, selected, copyMode, onSection, sh
               aria-label={`Section ${s.label}, ${SEATING_TYPES[s.config.type]}, ${s.seats.length} seats${copyMode ? ", copy to selected section" : ""}`}
               aria-pressed={selected === s.index}
               className={`seating-section ${selected === s.index ? "selected" : ""}`}
+              data-section-selection={s.hitAreas.length ? true : undefined}
               onClick={s.hitAreas.length ? () => onSection(s.index) : undefined}
               onKeyDown={(e) => {
                 if (s.hitAreas.length && (e.key === "Enter" || e.key === " ")) {

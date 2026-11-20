@@ -14,27 +14,132 @@ const containers = new Set([Configuration, SectionEditor, Panel, AppHeader, Assu
 const all = n => !n || typeof n !== 'object' ? [] : Array.isArray(n) ? n.flatMap(all)
   : [n, ...all(containers.has(n.type) ? n.type(n.props) : n.props?.children)];
 function appHarness() {
-  const states = []; let cursor = 0;
+  const states = [], deps = [], cleanups = []; let cursor = 0, effects = [];
   const dispatcher = {useState(initial) {
     const i = cursor++;
     if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial;
     return [states[i], value => {states[i] = typeof value === 'function' ? value(states[i]) : value;}];
+  }, useEffect(effect, nextDeps) {
+    const i = cursor++;
+    if (!deps[i] || nextDeps.some((value, j) => !Object.is(value, deps[i][j]))) {
+      effects.push(() => {cleanups[i]?.(); cleanups[i] = effect();});
+    }
+    deps[i] = nextDeps;
   }};
   const render = () => {
-    cursor = 0;
+    cursor = 0; effects = [];
     const before = internals.ReactCurrentDispatcher.current;
     internals.ReactCurrentDispatcher.current = dispatcher;
-    try {return all(App());} finally {internals.ReactCurrentDispatcher.current = before;}
+    try {
+      const tree = all(App());
+      effects.forEach(effect => effect());
+      return tree;
+    } finally {internals.ReactCurrentDispatcher.current = before;}
   };
   const find = predicate => {const node = render().find(predicate); assert.ok(node, 'Expected element exists'); return node;};
   return {
     find, render,
+    dispose: () => cleanups.forEach(cleanup => cleanup?.()),
     plan: () => find(n => n.type?.name === 'Blueprint'),
     button: label => find(n => n.props?.children === label && typeof n.props?.onClick === 'function'),
     field: name => find(n => n.props?.name === name),
     select: value => find(n => n.props?.id === 'seating-type').props.onChange({target: {value}}),
   };
 }
+
+function clickAwayHarness(t) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const listeners = new Set();
+  Object.defineProperty(globalThis, 'document', {configurable: true, value: {
+    addEventListener(type, listener, capture) {
+      assert.equal(type, 'click'); assert.equal(capture, true); listeners.add(listener);
+    },
+    removeEventListener(type, listener, capture) {
+      assert.equal(type, 'click'); assert.equal(capture, true); listeners.delete(listener);
+    },
+  }});
+  const app = appHarness();
+  t.after(() => {
+    app.dispose();
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else delete globalThis.document;
+  });
+  app.render();
+  return {...app, listeners, click(region = null) {
+    const target = {closest(selector) {
+      assert.equal(selector, '[data-section-selection]');
+      return region?.props?.['data-section-selection'] ? region : null;
+    }};
+    for (const listener of [...listeners]) listener({target});
+  }};
+}
+
+test('clicking outside seating and its editor deselects without changing the layout and cancels copy mode', t => {
+  const app = clickAwayHarness(t);
+  app.select('occupied');
+  app.button('Copy from another section').props.onClick();
+  const before = app.plan().props.layout;
+  app.click();
+  assert.equal(app.plan().props.selected, null);
+  assert.equal(app.plan().props.copyMode, false);
+  assert.deepEqual(app.plan().props.layout, before);
+  assert.ok(app.render().some(n => n.type === 'p' && n.props.children === 'No section selected.'));
+  assert.equal(app.render().some(n => n.props?.id === 'seating-type'), false);
+  assert.equal(app.render().some(n => n.props?.children === 'Copy to all'), false);
+  const plan = app.plan();
+  assert.ok(all(plan.type(plan.props)).filter(n => n.props?.role === 'button').every(n => n.props['aria-pressed'] === false));
+  assert.equal(app.find(n => n.props?.id === 'config-section-toggle').props['aria-label'], 'Collapse Seating section');
+});
+
+test('section editor and seat clicks retain selection, while clicking away allows a fresh keyboard selection', t => {
+  const app = clickAwayHarness(t);
+  const panel = app.find(n => n.type === Panel && n.props['data-section-selection']);
+  app.click(panel);
+  assert.equal(app.plan().props.selected, 0);
+  app.select('transverse'); app.field('seatsPerRow').props.onChange(1);
+  app.button('Copy from another section').props.onClick();
+  app.click(panel);
+  assert.equal(app.plan().props.copyMode, true);
+  let plan = app.plan();
+  const source = all(plan.type(plan.props)).find(n => n.props?.['aria-label']?.startsWith('Section B1,'));
+  app.click(source);
+  source.props.onClick();
+  assert.equal(app.plan().props.selected, 0);
+  assert.equal(app.plan().props.layout.sections[0].config.type, 'longitudinal');
+  app.click();
+  plan = app.plan();
+  const section = all(plan.type(plan.props)).find(n => n.props?.['aria-label']?.startsWith('Section A2,'));
+  section.props.onKeyDown({key: 'Enter', preventDefault() {}});
+  assert.equal(app.plan().props.selected, 2);
+  assert.ok(app.find(n => n.props?.id === 'seating-type'));
+  app.select('occupied');
+  assert.equal(app.plan().props.layout.sections[2].config.type, 'occupied');
+  assert.equal(app.listeners.size, 1);
+  app.dispose();
+  assert.equal(app.listeners.size, 0);
+});
+
+test('global changes preserve an empty selection, and collapsed section panels support deselection and reselection', t => {
+  const app = clickAwayHarness(t);
+  app.find(n => n.props?.id === 'config-section-toggle').props.onClick();
+  app.click();
+  app.field('doorCount').props.onChange(2);
+  app.field('width').props.onChange(3.2);
+  assert.equal(app.plan().props.selected, null);
+  assert.equal(app.find(n => n.props?.id === 'config-section').props.hidden, true);
+  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(true);
+  assert.equal(app.plan().props.selected, null);
+  app.plan().props.onSection(3);
+  assert.equal(app.plan().props.selected, 3);
+  assert.equal(app.find(n => n.props?.id === 'config-section').props.hidden, true);
+  app.find(n => n.props?.id === 'config-section-toggle').props.onClick();
+  assert.equal(app.find(n => n.props?.id === 'config-section').props.hidden, false);
+  app.click();
+  app.button('Reset all').props.onClick();
+  assert.equal(app.plan().props.selected, 0);
+  assert.ok(app.find(n => n.props?.id === 'seating-type'));
+});
+
 test('section selection, editing and source-to-target copy use independent section settings', () => {
   const app = appHarness();
   app.select('occupied');

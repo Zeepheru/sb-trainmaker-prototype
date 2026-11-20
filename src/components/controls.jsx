@@ -28,7 +28,7 @@ export const Panel = ({ title, description, children, collapse, ...props }) => (
             onClick={collapse.onToggle}
           >
             {title}
-            <span aria-hidden={true}>{collapse.expanded ? "−" : "+"}</span>
+            <span aria-hidden={true}>{collapse.expanded ? "-" : "+"}</span>
           </Button>
         ) : (
           title
