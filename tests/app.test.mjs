@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {App} from '../src/app.jsx';
 import {Configuration, SectionEditor} from '../src/components/configuration.jsx';
-import {Panel} from '../src/components/controls.jsx';
+import {CycleSelect, Hint, Panel} from '../src/components/controls.jsx';
 import {AppHeader, Assumptions, CarLayout, Statistics} from '../src/components/layout-summary.jsx';
 import {PresetsPanel} from '../src/components/presets-panel.jsx';
 import {Input, Slider} from '../prototype-ui/src/index.js';
 const internals = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
 // Expand the app's stateless containers while retaining Field/NumberEntry and
 // bundled UI boundaries for their dedicated interaction checks below.
-const containers = new Set([Configuration, SectionEditor, Panel, AppHeader, Assumptions, CarLayout, Statistics, PresetsPanel]);
+const containers = new Set([Configuration, SectionEditor, CycleSelect, Hint, Panel, AppHeader, Assumptions, CarLayout, Statistics, PresetsPanel]);
 const all = n => !n || typeof n !== 'object' ? [] : Array.isArray(n) ? n.flatMap(all)
   : [n, ...all(containers.has(n.type) ? n.type(n.props) : n.props?.children)];
 function appHarness() {
@@ -43,7 +43,7 @@ function appHarness() {
     plan: () => find(n => n.type?.name === 'Blueprint'),
     button: label => find(n => n.props?.children === label && typeof n.props?.onClick === 'function'),
     field: name => find(n => n.props?.name === name),
-    select: value => find(n => n.props?.id === 'seating-type').props.onChange({target: {value}}),
+    select: value => find(n => n.props?.id === 'seating-type').props.onValueChange(value),
   };
 }
 
@@ -155,6 +155,41 @@ test('section selection, editing and source-to-target copy use independent secti
   assert.equal(p.layout.sections[1].config.type, 'occupied');
   assert.equal(p.layout.sections[2].config.type, 'longitudinal');
 });
+
+test('construction-style selectors cycle arrangements and On/Off toggles remain functional', () => {
+  const app = appHarness();
+  app.find(n => n.props?.['aria-label'] === 'Next seating arrangement').props.onClick();
+  assert.equal(app.plan().props.layout.sections[0].config.type, 'transverse');
+  app.find(n => n.props?.['aria-label'] === 'Previous seating arrangement').props.onClick();
+  assert.equal(app.plan().props.layout.sections[0].config.type, 'longitudinal');
+  app.select('empty');
+  app.find(n => n.props?.['aria-label'] === 'Previous seating arrangement').props.onClick();
+  assert.equal(app.plan().props.layout.sections[0].config.type, 'box');
+  const toggle = () => {
+    const row = app.find(n => n.props?.id === 'standing-allowed');
+    return all(row.type(row.props));
+  };
+  assert.equal(toggle().find(n => n.props?.id === 'standing-allowed').props.children, 'On');
+  toggle().find(n => n.props?.id === 'standing-allowed').props.onClick();
+  assert.equal(app.plan().props.layout.standingPassengers, 0);
+  assert.equal(toggle().find(n => n.props?.id === 'standing-allowed').props.children, 'Off');
+  toggle().find(n => n.props?.['aria-label'] === 'Next allow standing').props.onClick();
+  assert.ok(app.plan().props.layout.standingPassengers > 0);
+});
+
+test('configuration help uses tooltips, and Reset all is the only remaining reset action', () => {
+  const app = appHarness();
+  const nodes = app.render().flatMap(n => ['Field', 'Toggle'].includes(n.type?.name) ? all(n.type(n.props)) : [n]);
+  assert.deepEqual(nodes.filter(n => typeof n.props?.children === 'string' && /^Reset/.test(n.props.children)).map(n => n.props.children), ['Reset all']);
+  assert.equal(nodes.some(n => n.props?.['aria-label']?.startsWith('Reset ')), false);
+  assert.ok(nodes.some(n => n.props?.['aria-label'] === 'About train dimensions'));
+  assert.ok(nodes.some(n => n.props?.['aria-label'] === 'About minimum aisle width'));
+  assert.ok(nodes.some(n => n.props?.className === 'configuration-tooltip' && n.props.children.includes('External dimensions')));
+  assert.equal(nodes.some(n => n.props?.className === 'range-labels'), false);
+  for (const field of app.render().filter(n => n.type?.name === 'Field')) {
+    assert.equal(all(field.type(field.props)).some(n => n.type === 'p' && n.props.className === 'help'), false);
+  }
+});
 test('copy cancellation and clicking the destination keep its configuration intact', () => {
   const app = appHarness(); app.button('Copy from another section').props.onClick();
   app.plan().props.onSection(0);
@@ -230,7 +265,7 @@ test('blueprint sibling keys stay unique across slider changes', () => {
   }
 });
 
-test('opposite sections have independent controls, copy and reset behaviour', () => {
+test('opposite sections have independent controls and copy behaviour', () => {
   const app = appHarness();
   app.select('transverse'); app.field('seatsPerRow').props.onChange(1);
   app.plan().props.onSection(1); // B1, across from A1.
@@ -244,7 +279,7 @@ test('opposite sections have independent controls, copy and reset behaviour', ()
   app.button('Copy from another section').props.onClick();
   app.plan().props.onSection(0);
   assert.deepEqual(app.plan().props.layout.sections[1].config, app.plan().props.layout.sections[0].config);
-  app.button('Reset section').props.onClick();
+  app.select('longitudinal');
   assert.equal(app.plan().props.layout.sections[1].config.type, 'longitudinal');
   assert.equal(app.plan().props.layout.sections[0].config.type, 'transverse');
 });
@@ -324,8 +359,7 @@ test('one global aisle control updates every bay and supports reset', () => {
   assert.equal(p.config.aisleWidth, 1.2);
   app.plan().props.onSection(2);
   assert.equal(app.field('aisleWidth').props.value, 1.2);
-  const field = app.field('aisleWidth');
-  all(field.type(field.props)).find(n => n.props?.['aria-label'] === 'Reset minimum aisle width').props.onClick();
+  app.field('aisleWidth').props.onChange(0.6);
   assert.equal(app.plan().props.layout.bays[1].minimumWidth, 0.6);
   app.button('Reset all').props.onClick();
   assert.ok(app.plan().props.layout.bays.every(b => b.minimumWidth === 0.6));
@@ -374,7 +408,7 @@ test('global aisle slider clamps when car or seat widths change', () => {
 function numberHarness(field) {
   const component = all(field.type(field.props)).find(n => n.type?.name === 'NumberEntry');
   assert.ok(component);
-  let props = {...component.props}, cursor = 0, changed = false, effects = [];
+  let props = {...component.props}, cursor = 0, changed = false, effects = [], rendered;
   const states = [], deps = [];
   const dispatcher = {
     useState(initial) {
@@ -402,17 +436,146 @@ function numberHarness(field) {
         effects.forEach(effect => effect());
       } while (changed);
     } finally {internals.ReactCurrentDispatcher.current = before;}
-    return result.props;
+    rendered = all(result);
+    return rendered.find(n => n.type === Input).props;
   }
   return {
     render,
+    button: direction => {
+      render();
+      return rendered.find(n => n.props?.['aria-label']?.startsWith(direction > 0 ? 'Increase ' : 'Decrease ')).props;
+    },
+    step: (direction, modifiers = {}) => {
+      render();
+      rendered.find(n => n.props?.['aria-label']?.startsWith(direction > 0 ? 'Increase ' : 'Decrease ')).props.onClick(modifiers);
+      return render();
+    },
     type: value => {render().onInput({currentTarget: {value}}); return render();},
     blur: () => {const p = render(); p.onBlur({currentTarget: {value: p.value}}); return render();},
   };
 }
 
+test('number steppers and arrow keys apply decimal steps, clamp limits and handle editable drafts', () => {
+  const app = appHarness(), editor = numberHarness(app.field('width'));
+  const sync = () => editor.render({value: app.field('width').props.value});
+  for (let i = 0; i < 4; i++) {sync(); editor.step(1);}
+  assert.equal(app.plan().props.config.width, 3);
+  sync(); editor.step(-1);
+  assert.equal(app.plan().props.config.width, 2.95);
+  sync(); editor.type('3.23'); editor.step(1);
+  assert.equal(app.plan().props.config.width, 3.3);
+  sync(); editor.type(''); editor.step(-1);
+  assert.equal(app.plan().props.config.width, 3.25);
+  app.field('width').props.onChange(3.6); sync();
+  assert.equal(editor.button(1).disabled, true);
+  assert.equal(editor.button(-1).disabled, false);
+  let prevented = false;
+  editor.render().onKeyDown({key: 'ArrowUp', preventDefault() {prevented = true;}});
+  assert.equal(prevented, true);
+  assert.equal(app.plan().props.config.width, 3.6);
+  editor.render().onKeyDown({key: 'ArrowDown', preventDefault() {}});
+  assert.equal(app.plan().props.config.width, 3.55);
+  app.field('width').props.onChange(2.2); sync();
+  assert.equal(editor.button(-1).disabled, true);
+  editor.render().onKeyDown({key: 'ArrowDown', preventDefault() {}});
+  assert.equal(app.plan().props.config.width, 2.2);
+  assert.equal(editor.render().role, 'spinbutton');
+  assert.equal(editor.button(1)['aria-controls'], editor.render().id);
+});
+
+test('Shift uses coarse increments for buttons and numeric keys, with optional fallback to the fine step', () => {
+  const app = appHarness(), editor = numberHarness(app.field('width'));
+  const sync = () => editor.render({value: app.field('width').props.value});
+  editor.step(1, {shiftKey: true});
+  assert.equal(app.plan().props.config.width, 3.05);
+  sync(); editor.step(1);
+  assert.equal(app.plan().props.config.width, 3.1);
+  sync(); editor.render().onKeyDown({key: 'ArrowDown', shiftKey: true, preventDefault() {}});
+  assert.equal(app.plan().props.config.width, 2.85);
+  sync(); editor.type('2.87'); editor.step(1, {shiftKey: true});
+  assert.equal(app.plan().props.config.width, 3.1);
+  sync(); editor.render({coarseStep: undefined});
+  editor.step(1, {shiftKey: true});
+  assert.equal(app.plan().props.config.width, 3.15);
+  sync(); editor.render({disabled: true}); editor.step(-1, {shiftKey: true});
+  assert.equal(app.plan().props.config.width, 3.15);
+  numberHarness(app.field('length')).step(1, {shiftKey: true});
+  assert.equal(app.plan().props.config.length, 21);
+  numberHarness(app.field('doorCount')).step(1, {shiftKey: true});
+  assert.equal(app.plan().props.config.doorCount, 5);
+});
+
+test('coarse steps respect dynamic limits and apply to section fields in super-compact mode', () => {
+  const app = appHarness();
+  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(true);
+  app.field('endLength').props.onChange(1.3);
+  const editor = numberHarness(app.field('endLength'));
+  editor.step(1, {shiftKey: true});
+  assert.equal(app.plan().props.config.endLength, 1.4);
+  app.field('doorOffset').props.onChange(0.5);
+  const field = app.field('endLength');
+  editor.render(all(field.type(field.props)).find(n => n.type?.name === 'NumberEntry').props);
+  assert.equal(editor.button(1).disabled, true);
+  editor.render().onKeyDown({key: 'ArrowUp', shiftKey: true, preventDefault() {}});
+  assert.equal(app.plan().props.config.endLength, 0.4);
+  app.select('occupied');
+  numberHarness(app.field('occupiedWidth')).step(1, {shiftKey: true});
+  assert.equal(app.plan().props.layout.sections[0].config.occupiedWidth, 1.05);
+  assert.equal(app.plan().props.layout.sections[1].config.occupiedWidth, 0.8);
+});
+
+test('Shift arrow keys use coarse steps on sliders while preserving the regular step', () => {
+  const app = appHarness();
+  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(false);
+  function key(key, shiftKey) {
+    const field = app.field('width');
+    const slider = all(field.type(field.props)).find(n => n.type === Slider);
+    assert.equal(slider.props.step, 0.05);
+    let prevented = false;
+    slider.props.onKeyDown({key, shiftKey, preventDefault() {prevented = true;}});
+    return prevented;
+  }
+  assert.equal(key('ArrowRight', true), true);
+  assert.equal(app.plan().props.config.width, 3.05);
+  assert.equal(key('ArrowLeft', true), true);
+  assert.equal(app.plan().props.config.width, 2.8);
+  assert.equal(key('ArrowRight', false), false);
+  assert.equal(key('Home', true), false);
+  app.field('width').props.onChange(3.6);
+  key('ArrowUp', true);
+  assert.equal(app.plan().props.config.width, 3.6);
+});
+
+test('steppers work for integer and section settings in compact mode and follow dynamic bounds', () => {
+  const app = appHarness();
+  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(true);
+  numberHarness(app.field('doorCount')).step(1);
+  assert.equal(app.plan().props.config.doorCount, 4);
+  assert.equal(app.plan().props.layout.sections.length, 10);
+  app.select('occupied'); numberHarness(app.field('occupiedWidth')).step(1);
+  assert.equal(app.plan().props.layout.sections[0].config.occupiedWidth, 0.85);
+  assert.equal(app.plan().props.layout.sections[1].config.occupiedWidth, 0.8);
+  app.select('transverse');
+  app.field('width').props.onChange(2.2);
+  app.field('seatWidth').props.onChange(0.6);
+  const editor = numberHarness(app.field('seatsPerRow'));
+  assert.equal(editor.render().disabled, true);
+  assert.equal(editor.button(1).disabled, true);
+  assert.equal(editor.button(-1).disabled, true);
+  app.field('width').props.onChange(3.6);
+  const field = app.field('seatsPerRow');
+  // A newly enabled field receives the updated limit and applied value.
+  const entry = all(field.type(field.props)).find(n => n.type?.name === 'NumberEntry');
+  editor.render(entry.props);
+  assert.equal(editor.button(1).disabled, false);
+  editor.step(1);
+  assert.equal(app.plan().props.layout.sections[0].config.seatsPerRow, 2);
+});
+
 test('typed values allow intermediate drafts and apply using the same range and step as sliders', () => {
-  const app = appHarness(); const editor = numberHarness(app.field('length'));
+  const app = appHarness();
+  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(false);
+  const editor = numberHarness(app.field('length'));
   editor.type(''); assert.equal(app.plan().props.config.length, 20);
   editor.type('21.27'); assert.equal(app.plan().props.config.length, 20);
   editor.blur(); assert.equal(app.plan().props.config.length, 21.3);
@@ -466,7 +629,7 @@ test('typed seat counts are integers, stay within layout limits and edit only th
   assert.notEqual(app.field('seatsPerRow').key, beforeKey); // Discard drafts when selecting a different section.
 });
 
-test('occupied width supports typed edits, copying and resets independently on each side', () => {
+test('occupied width supports typed edits, copying and independent retained values', () => {
   const app = appHarness(); app.select('occupied');
   assert.equal(app.field('occupiedWidth').props.value, 0.8);
   const before = app.plan().props.layout;
@@ -484,14 +647,13 @@ test('occupied width supports typed edits, copying and resets independently on e
   assert.equal(layout.sections[1].config.occupiedWidth, 0.7);
   app.button('Copy to all').props.onClick();
   assert.ok(app.plan().props.layout.sections.every(s => s.config.type === 'occupied' && s.config.occupiedWidth === 0.7));
-  const field = app.field('occupiedWidth');
-  all(field.type(field.props)).find(n => n.props?.['aria-label'] === 'Reset occupied width').props.onClick();
+  app.field('occupiedWidth').props.onChange(0.8);
   assert.equal(app.plan().props.layout.sections[0].config.occupiedWidth, 0.8);
   assert.equal(app.plan().props.layout.sections[1].config.occupiedWidth, 0.7);
   const oldKey = app.field('occupiedWidth').key;
   app.plan().props.onSection(1); assert.notEqual(app.field('occupiedWidth').key, oldKey);
-  app.button('Reset section').props.onClick();
-  assert.equal(app.plan().props.layout.sections[1].config.occupiedWidth, 0.8);
+  app.select('longitudinal');
+  assert.equal(app.plan().props.layout.sections[1].config.occupiedWidth, 0.7);
   app.button('Reset all').props.onClick();
   assert.ok(app.plan().props.layout.sections.every(s => s.config.occupiedWidth === 0.8));
 });
@@ -526,8 +688,7 @@ test('standing density accepts slider and typed values, updates statistics and r
   app.find(n => n.props?.id === 'standing-allowed').props.onChange(false);
   assert.equal(stat('standing-passengers'), 0);
   assert.equal(stat('total-passengers'), initial.seats);
-  const field = app.field('standingDensity');
-  all(field.type(field.props)).find(n => n.props?.['aria-label'] === 'Reset standing density').props.onClick();
+  app.field('standingDensity').props.onChange(4);
   assert.equal(app.plan().props.config.standingDensity, 4);
   app.field('standingDensity').props.onChange(0);
   app.button('Reset all').props.onClick();
@@ -561,9 +722,9 @@ test('named presets save snapshots, replace the same name, survive refresh and l
   assert.deepEqual(app.plan().props.layout, original);
   assert.equal(app.find(n => n.props?.id === 'standing-allowed').props.checked, false);
   app.field('length').props.onChange(24); app.button('Save preset').props.onClick();
-  assert.equal(all(app.find(n => n.props?.id === 'saved-presets')).filter(n => n.type === 'option').length, 2);
+  assert.equal(app.find(n => n.props?.id === 'saved-presets').props.options.length, 1);
   const refreshed = appHarness();
-  refreshed.find(n => n.props?.id === 'saved-presets').props.onChange({target: {value: 'Custom train'}});
+  refreshed.find(n => n.props?.id === 'saved-presets').props.onValueChange('Custom train');
   refreshed.button('Load preset').props.onClick();
   assert.equal(refreshed.plan().props.config.length, 24);
   assert.equal(refreshed.plan().props.layout.sections[11].config.occupiedWidth, 0.65);
@@ -726,7 +887,9 @@ test('blueprint targets exclude the whole end region and gangways remain centere
 });
 
 test('native typing reaches the real bundled input and updates geometry without blur', () => {
-  const app = appHarness(), editor = numberHarness(app.field('width'));
+  const app = appHarness();
+  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(false);
+  const editor = numberHarness(app.field('width'));
   // Include the bundled Input wrapper so tests cover actual forwarded native
   // input events, not just calling the field's numeric callback directly.
   const hostInput = () => all(Input.render(editor.render(), null)).find(n => n.type === 'input').props;
@@ -745,7 +908,7 @@ test('native typing reaches the real bundled input and updates geometry without 
   assert.equal(all(field.type(field.props)).find(n => n.type === Slider).props.value[0], 3.25);
 });
 
-test('super-compact mode removes every slider but keeps working typed controls and resets', () => {
+test('super-compact mode removes every slider but keeps typed controls and the global reset', () => {
   const app = appHarness(), before = app.plan().props.layout;
   app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(true);
   assert.equal(app.render()[0].props.className, 'super-compact');
@@ -759,7 +922,7 @@ test('super-compact mode removes every slider but keeps working typed controls a
       assert.equal(nodes.filter(n => n.type === Slider).length, 0);
       assert.equal(nodes.filter(n => n.props?.className === 'range-labels').length, 0);
       assert.ok(nodes.some(n => n.type?.name === 'NumberEntry'));
-      assert.ok(nodes.some(n => n.props?.['aria-label']?.startsWith('Reset ')));
+      assert.equal(nodes.some(n => n.props?.['aria-label']?.startsWith('Reset ')), false);
     }
   }
   numberHarness(app.field('length')).type('24');

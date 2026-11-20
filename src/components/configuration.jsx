@@ -1,7 +1,7 @@
-import { Button, Label } from "../../prototype-ui/src/index.js";
-import { DEFAULT_OPTIONS, DEFAULT_SECTION, SEATING_TYPES } from "../config.ts";
+import { Button } from "../../prototype-ui/src/index.js";
+import { SEATING_TYPES } from "../config.ts";
 import { fmt } from "../format.js";
-import { Field, Panel, Toggle } from "./controls.jsx";
+import { CycleSelect, Field, Panel, Toggle } from "./controls.jsx";
 
 const FIELD_DESCRIPTIONS = {
   doorOffset: "Car end to the nearest edge of the end door. Doors are paired and evenly spaced.",
@@ -14,8 +14,17 @@ const FIELD_DESCRIPTIONS = {
 
 export function Configuration({ designer, compact, collapsedPanels, onTogglePanel }) {
   const {
-    config, section, layout, options, bounds, copyMode,
-    updateConfig, updateSection, updateOption, copyTo, toggleCopyMode, resetSection,
+    config,
+    section,
+    layout,
+    options,
+    bounds,
+    copyMode,
+    updateConfig,
+    updateSection,
+    updateOption,
+    copyTo,
+    toggleCopyMode,
   } = designer;
   const field = (name) => (
     <Field
@@ -36,24 +45,26 @@ export function Configuration({ designer, compact, collapsedPanels, onTogglePane
   return (
     <div className='configuration'>
       <Panel
-        title="Train dimensions"
-        description="External dimensions; floor area excludes 100 mm walls."
+        title='Train dimensions'
+        description='External dimensions; floor area excludes 100 mm walls.'
         collapse={panelState("dimensions")}
       >
         <div className='fields'>{["length", "width", "height"].map(field)}</div>
       </Panel>
       <Panel
-        title="Doors"
-        description="Matching doors on both sides. Ranges adapt to available length."
+        title='Doors'
+        description='Matching doors on both sides. Ranges adapt to available length.'
         collapse={panelState("doors")}
       >
         <div className='fields'>{["doorCount", "doorOffset", "doorWidth"].map(field)}</div>
       </Panel>
       <Panel
         title={section ? `Section ${section.label}` : "Seating section"}
-        description={section
-          ? `${fmt(section.length)} m long · ${fmt(section.depth)} m layout depth · ${section.seats.length} seats · ${fmt(section.standingArea)} m² standing`
-          : undefined}
+        description={
+          section
+            ? `${fmt(section.length)} m long · ${fmt(section.depth)} m layout depth · ${section.seats.length} seats · ${fmt(section.standingArea)} m² standing`
+            : "Click a seating section in the interior plan to edit it."
+        }
         collapse={panelState("section")}
         data-section-selection={true}
       >
@@ -65,18 +76,16 @@ export function Configuration({ designer, compact, collapsedPanels, onTogglePane
             onChange={updateSection}
             onCopyTo={copyTo}
             onToggleCopyMode={toggleCopyMode}
-            onReset={resetSection}
           />
         ) : (
           <div className='fields'>
             <p>No section selected.</p>
-            <p className='help'>Click a seating section in the interior plan to edit it.</p>
           </div>
         )}
       </Panel>
       <Panel
-        title="Seats & standing"
-        description="Seat dimensions apply to all seating sections."
+        title='Seats & standing'
+        description='Seat dimensions apply to all seating sections.'
         collapse={panelState("seats-standing")}
       >
         <div className='fields'>
@@ -88,34 +97,31 @@ export function Configuration({ designer, compact, collapsedPanels, onTogglePane
             id='standing-allowed'
             label='Allow standing'
             checked={options.standingAllowed}
-            defaultValue={DEFAULT_OPTIONS.standingAllowed}
+            description='Include unoccupied floor in standing capacity. Disabling this keeps seated capacity only.'
             onChange={(v) => updateOption("standingAllowed", v)}
           />
           <Toggle
             id='show-standing'
             label='Show standing space'
             checked={options.showStanding}
-            defaultValue={DEFAULT_OPTIONS.showStanding}
+            description='Show usable standing floor as hatching. This changes the drawing only.'
             onChange={(v) => updateOption("showStanding", v)}
           />
         </div>
       </Panel>
       <Panel
-        title="Car ends"
-        description="Separate end sections with centered passages; shared settings for both ends."
+        title='Car ends'
+        description={`Shared settings for both ends. The centered passage is ${fmt(layout.endAreas[0].height)} m wide: the greater of gangway and minimum aisle widths. Occupied strips sit beside it, separate from seating bays.`}
         collapse={panelState("ends")}
       >
         <div className='fields'>
           {field("endLength")}
           {field("gangwayWidth")}
-          <p className='help'>
-            {`Centered passage: ${fmt(layout.endAreas[0].height)} m (greater of gangway and minimum aisle widths). Occupied areas sit on both sides, separate from the seating bays.`}
-          </p>
           <Toggle
             id='show-gangways'
             label='Show gangways'
             checked={options.showGangways}
-            defaultValue={DEFAULT_OPTIONS.showGangways}
+            description='Draw the centered opening at both ends. This does not change passenger capacity.'
             onChange={(v) => updateOption("showGangways", v)}
           />
         </div>
@@ -124,34 +130,17 @@ export function Configuration({ designer, compact, collapsedPanels, onTogglePane
   );
 }
 
-export function SectionEditor({ section, compact, copyMode, onChange, onCopyTo, onToggleCopyMode, onReset }) {
+export function SectionEditor({ section, compact, copyMode, onChange, onCopyTo, onToggleCopyMode }) {
   return (
     <div className='fields'>
-      <div className='field'>
-        <div className='field-heading'>
-          <Label htmlFor='seating-type'>Seating arrangement</Label>
-          <Button
-            variant='ghost'
-            size='sm'
-            disabled={section.config.type === DEFAULT_SECTION.type}
-            onClick={() => onChange({ type: DEFAULT_SECTION.type })}
-            aria-label='Reset seating arrangement'
-          >
-            Reset
-          </Button>
-        </div>
-        <select
-          id='seating-type'
-          value={section.config.type}
-          onChange={(e) => onChange({ type: e.target.value })}
-        >
-          {Object.entries(SEATING_TYPES).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <CycleSelect
+        id='seating-type'
+        label='Seating arrangement'
+        value={section.config.type}
+        options={Object.entries(SEATING_TYPES).map(([value, label]) => ({ value, label }))}
+        onValueChange={(type) => onChange({ type })}
+        description=''
+      />
       {["transverse", "box"].includes(section.config.type) && (
         <Field
           key={`seats-${section.index}`}
@@ -188,9 +177,6 @@ export function SectionEditor({ section, compact, copyMode, onChange, onCopyTo, 
           aria-pressed={copyMode}
         >
           {copyMode ? "Cancel copy" : "Copy from another section"}
-        </Button>
-        <Button variant='ghost' onClick={onReset}>
-          Reset section
         </Button>
       </div>
       {section.seats.length === 0 && !["empty", "occupied"].includes(section.config.type) && (

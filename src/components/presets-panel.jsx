@@ -1,8 +1,19 @@
 import { Button, Card, Input, Label } from "../../prototype-ui/src/index.js";
+import { DropdownSelect } from "./dropdown.jsx";
 
 export function PresetsPanel({
-  presets, presetName, setPresetName, chosenPreset, setChosenPreset, presetStatus, presetError, importing,
-  savePreset, loadPreset, importPreset, exportPreset,
+  presets,
+  presetName,
+  setPresetName,
+  chosenPreset,
+  setChosenPreset,
+  presetStatus,
+  presetError,
+  importing,
+  savePreset,
+  loadPreset,
+  importPreset,
+  exportPreset,
 }) {
   return (
     <Card className='presets-panel'>
@@ -19,26 +30,17 @@ export function PresetsPanel({
         <Button size='sm' variant='outline' disabled={importing} onClick={savePreset}>
           Save preset
         </Button>
-        <select
+        <DropdownSelect
           id='saved-presets'
-          className='preset-select'
+          className='preset-dropdown'
+          label='Saved presets'
           value={chosenPreset}
-          aria-label='Saved presets'
-          onChange={(e) => setChosenPreset(e.target.value)}
-        >
-          <option value=''>Choose saved preset</option>
-          {presets.map((p) => (
-            <option key={p.name} value={p.name}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <Button
-          size='sm'
-          variant='outline'
-          disabled={!chosenPreset || importing}
-          onClick={loadPreset}
-        >
+          options={presets.map((p) => ({ value: p.name, label: p.name }))}
+          placeholder='Choose saved preset'
+          disabled={importing}
+          onValueChange={setChosenPreset}
+        />
+        <Button size='sm' variant='outline' disabled={!chosenPreset || importing} onClick={loadPreset}>
           Load preset
         </Button>
         <input
@@ -58,12 +60,7 @@ export function PresetsPanel({
         >
           {importing ? "Loading…" : "Import JSON"}
         </Button>
-        <Button
-          size='sm'
-          variant='outline'
-          disabled={importing}
-          onClick={exportPreset}
-        >
+        <Button size='sm' variant='outline' disabled={importing} onClick={exportPreset}>
           Export JSON
         </Button>
       </div>

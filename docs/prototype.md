@@ -11,15 +11,21 @@ The interface contains, in vertical order:
 1. A heading, **Super-compact** switch and **Reset all** action.
 2. A presets toolbar for naming, saving, loading, importing and exporting designs.
 3. Dynamically updating blueprint-style graphics: a frontal cross-section silhouette, currently a rectangle with wheels, and a horizontally aligned top-down interior plan showing doors, seats, occupied areas and optional gangways.
-4. One rectangular statistics panel with simple key-value pairs: seats, standing passengers, total passengers, standing area, interior floor area and excluded area.
+4. One rectangular TrainType-style statistics panel with two-column key-value rows and bold monospace values: seats, standing passengers, total passengers, standing area, interior floor area and excluded area.
 5. Configuration panels for dimensions, doors, the selected seating section, global seats/standing settings and shared car-end settings.
 6. Expandable calculation assumptions.
 
 Each of the five configuration panels can be collapsed independently using its heading button, with keyboard support and an expanded/collapsed indicator. Panels start expanded. Collapsing retains field values and drafts; selecting another seating section updates that panel without expanding it. Collapse state is a view preference retained through **Reset all** and preset loading, and is not saved in presets.
 
-Every numeric setting supports both a slider and a typed input, with a reset action. Valid typed values apply immediately. Enter or leaving the input clamps a draft to the current range and rounds it to the permitted step. Empty or invalid entries revert to the applied value; Escape restores that value. Sliders update continuously. Dropdowns and toggles also have reset actions.
+Every numeric setting supports a typed input between horizontal **− / +** buttons. Sliders remain available outside super-compact mode. Valid typed values apply immediately. Enter or leaving the input clamps a draft to the current range and rounds it to the permitted step. Empty or invalid entries revert to the applied value; Escape restores that value. Sliders update continuously. Construction-style selectors have **< / >** buttons around a styled dropdown, and toggles have the same arrows around an **On / Off** button. Individual resets, including Reset section, are removed; **Reset all** remains.
 
-**Super-compact** mode removes sliders, range labels and field descriptions, and reduces panel spacing. Typed inputs, dropdowns, toggles and reset actions remain usable. This is a view preference and is not included in design presets.
+Each number input has horizontal decrement/increment buttons and supports the Up/Down arrow keys. Each action changes the value by that setting's step, rounds editable drafts and clamps to current limits. Buttons are disabled at the corresponding limit or when the field is disabled. These controls remain available in super-compact mode.
+
+Each parameter definition may specify an optional `coarseStep` increment. Hold **Shift** while clicking **− / +**, using Up/Down in a number input, or pressing an arrow key on a slider to use it. If omitted, Shift uses the regular `step`. Coarse increments still snap to the regular step and obey dynamic bounds; typed values and slider dragging retain their normal precision. Configure these increments in `PARAMETERS` in `src/config.ts`, for example `step: 0.1, coarseStep: 1` for car length. They are UI metadata and are not saved in design presets.
+
+Panel subtitles, field descriptions and range/step details are available through focusable tooltip buttons beside headings and labels, including in super-compact mode. Tooltips use the supplied game UI components. Dropdown item lists share the Construction UI’s rounded popup, compact highlighted rows and selected-item checkmark. Lists support keyboard navigation, selection, dismissal and focus restoration.
+
+**Super-compact** mode removes sliders and reduces panel spacing. Typed inputs, arrow controls, tooltips, selectors, toggles and **Reset all** remain usable. This is a view preference and is not included in design presets.
 
 **Reset all** restores the default design and standing/gangway options. It retains the current compact-mode preference, collapsed panels and saved presets.
 
@@ -72,12 +78,11 @@ Click outside seating sections and their configuration panel to deselect. This c
 
 Default sections use longitudinal seating. Door-count changes preserve settings by bay number and side; newly added sections use defaults.
 
-### Copying and resets
+### Copying
 
 - **Copy from another section:** select the destination, activate the action, then click the source. The destination remains selected. Copy mode can be cancelled.
 - **Copy to other side:** apply the selected configuration to the opposite side of the same bay.
 - **Copy to all:** apply the selected configuration to every seating section.
-- **Reset section:** restore the selected section's default arrangement and settings.
 
 Copies include section type, seats per row and occupied width. Seat counts and occupied widths adapt to destination constraints. They do not copy global settings or fixed end areas.
 

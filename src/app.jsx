@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { TooltipProvider } from "../prototype-ui/src/index.js";
 import { Configuration } from "./components/configuration.jsx";
 import { AppHeader, Assumptions, CarLayout, Statistics } from "./components/layout-summary.jsx";
 import { PresetsPanel } from "./components/presets-panel.jsx";
@@ -6,7 +7,7 @@ import { useDesigner } from "./hooks/use-designer.ts";
 import { usePresets } from "./hooks/use-presets.ts";
 
 export function App() {
-  const [compact, setCompact] = useState(false);
+  const [compact, setCompact] = useState(true);
   const [collapsedPanels, setCollapsedPanels] = useState({});
   const designer = useDesigner();
   useEffect(() => {
@@ -29,17 +30,19 @@ export function App() {
 
   return (
     <main key={designer.revision} className={compact ? "super-compact" : undefined}>
-      <AppHeader compact={compact} setCompact={setCompact} resetAll={designer.resetAll} />
-      <PresetsPanel {...presets} />
-      <CarLayout {...designer} />
-      <Statistics layout={designer.layout} />
-      <Configuration
-        designer={designer}
-        compact={compact}
-        collapsedPanels={collapsedPanels}
-        onTogglePanel={togglePanel}
-      />
-      <Assumptions />
+      <TooltipProvider delayDuration={200}>
+        <AppHeader compact={compact} setCompact={setCompact} resetAll={designer.resetAll} />
+        <PresetsPanel {...presets} />
+        <CarLayout {...designer} />
+        <Statistics layout={designer.layout} />
+        <Configuration
+          designer={designer}
+          compact={compact}
+          collapsedPanels={collapsedPanels}
+          onTogglePanel={togglePanel}
+        />
+        <Assumptions />
+      </TooltipProvider>
     </main>
   );
 }

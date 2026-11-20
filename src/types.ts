@@ -30,6 +30,8 @@ export interface Parameter {
   min: number;
   max: number;
   step: number;
+  /** Increment used with Shift; omitted values use the regular step. */
+  coarseStep?: number;
   default: number;
   unit: string;
 }

@@ -99,14 +99,6 @@ export function useDesigner() {
     if (!section) return;
     setCopyMode((current) => !current);
   }
-  function resetSection() {
-    if (!section) return;
-    updateSection({
-      ...DEFAULT_SECTION,
-      seatsPerRow: Math.min(DEFAULT_SECTION.seatsPerRow, section.maxSeats),
-    });
-    setCopyMode(false);
-  }
   function deselectSection() {
     setSelected(null);
     setCopyMode(false);
@@ -129,7 +121,6 @@ export function useDesigner() {
     pickSection,
     deselectSection,
     toggleCopyMode,
-    resetSection,
     resetAll,
     applyPreset,
   };
