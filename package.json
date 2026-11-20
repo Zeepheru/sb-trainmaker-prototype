@@ -1,0 +1,10 @@
+{
+  "name": "train-layout-designer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "test": "node --loader ./prototype-ui/scripts/react-loader.mjs --test tests/*.test.mjs",
+    "test:ui": "npm --prefix prototype-ui test"
+  }
+}

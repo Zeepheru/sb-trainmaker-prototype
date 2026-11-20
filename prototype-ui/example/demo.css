@@ -1,0 +1,11 @@
+/* Demo layout only; component styling comes from styles/game.css. */
+body {margin:0; min-width:320px; font-family:var(--font-tex-gyre);}
+main {max-width:1000px; margin:auto; padding:40px 24px 80px;}
+header {display:flex; gap:24px; justify-content:space-between; align-items:center; margin-bottom:32px;}
+h1 {font-size:30px; font-weight:700;} header p {color:hsl(var(--muted-foreground));}
+.demo-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:24px;}
+.demo-stack {display:flex; flex-direction:column; gap:20px;}
+.demo-row {display:flex; flex-wrap:wrap; align-items:center; gap:12px;}
+.demo-field {display:grid; gap:10px;}
+.demo-status {min-height:24px; margin-top:24px; color:hsl(var(--muted-foreground));}
+button:focus-visible {outline:2px solid hsl(var(--ring)); outline-offset:3px;}

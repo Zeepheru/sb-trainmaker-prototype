@@ -1,0 +1,41 @@
+{
+  "source": "index-Da91s8LW.js",
+  "api": "SubwayBuilderAPI.components",
+  "components": [
+    "Button",
+    "Card",
+    "CardContent",
+    "CardDescription",
+    "CardHeader",
+    "CardTitle",
+    "Progress",
+    "Slider",
+    "Switch",
+    "Label",
+    "Input",
+    "Badge",
+    "Tooltip",
+    "TooltipContent",
+    "TooltipProvider",
+    "TooltipTrigger",
+    "SubwayButton",
+    "MainMenuButton"
+  ],
+  "mainMenuClass": "w-full h-fit",
+  "extractedDeclarations": 344,
+  "sha256": {
+    "source": "5af72fe59e9a6910dba384acfe9f4eccbe7343668c90aacce6f54b73cbaadcd0",
+    "originalStylesheet": "f50474bc789f5aea5ea8c39a5c014278975a61c998b408ad4048e385117bc25d",
+    "exportedStylesheet": "9ce750ef2ab3ff05b1ce56423d657b15d89285bc78643a7cd7fa449eedbeffb1",
+    "fonts": {
+      "texgyreheros-bold.otf": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60",
+      "texgyreheros-bolditalic.otf": "166fc6d068d9c9974281555cb3d730365537a9b676ab269bb5163f5a75496505",
+      "texgyreheros-italic.otf": "6473df7fa107b3fb4be38973710afe22b0640c2ac076d5337cf126bed9aa108c",
+      "texgyreheros-regular.otf": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+      "texgyreheroscn-bold.otf": "ba3b1a5915994b4186d0debe81ed0a45f482fde1750a7bc59b4649f505e4c627",
+      "texgyreheroscn-bolditalic.otf": "af68d9d2e51c756a7b3ea05bbfc8501d561cbab7efd1c57da4202daf92b693e9",
+      "texgyreheroscn-italic.otf": "bbafd5028dd4631d5320ee8c3caafccf34548dff79496f5373596ef164ada288",
+      "texgyreheroscn-regular.otf": "1ecf653e4245d8e95e913fa43e3cf7cc8f25e2ff03ba16df7db1a9e83a401a7a"
+    }
+  }
+}
