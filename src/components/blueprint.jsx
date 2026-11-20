@@ -1,4 +1,4 @@
-import { ASSUMPTIONS as A, SEATING_TYPES } from "../config.js";
+import { ASSUMPTIONS as A, PARAMETERS as P, SEATING_TYPES } from "../config.js";
 import { fmt } from "../format.js";
 
 const line = (x1, y1, x2, y2, props = {}) => <line x1={x1} y1={y1} x2={x2} y2={y2} {...props} />;
@@ -14,6 +14,9 @@ export function Blueprint({ config: c, layout, selected, copyMode, onSection, sh
   const bottom = c.height + 1.5;
   const allOccupied = [...layout.sections.flatMap((s) => s.occupied), ...layout.fixedOccupied];
 
+  const densityFraction = (c.standingDensity - P.standingDensity.min) / (P.standingDensity.max - P.standingDensity.min);
+  const hatchSize = 0.2 - 0.1 * Math.max(0, Math.min(1, densityFraction));
+
   return (
     <div className='blueprint-scroll'>
       <svg
@@ -25,12 +28,12 @@ export function Blueprint({ config: c, layout, selected, copyMode, onSection, sh
         <defs>
           <pattern
             id='standing-hatch'
-            width={0.15}
-            height={0.15}
+            width={hatchSize}
+            height={hatchSize}
             patternUnits='userSpaceOnUse'
             patternTransform='rotate(45)'
           >
-            {line(0, 0, 0, 0.15, { stroke: "#63a8b5", strokeWidth: 0.035 })}
+            {line(0, 0, 0, hatchSize, { stroke: "#63a8b5", strokeWidth: 0.035 })}
           </pattern>
           <mask id='standing-mask' maskUnits='userSpaceOnUse' x={0} y={0} width={c.length} height={c.width}>
             <rect x={A.wall} y={A.wall} width={layout.innerLength} height={layout.innerWidth} fill='white' />

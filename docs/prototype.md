@@ -120,6 +120,8 @@ When **Show gangways** is enabled, draw centered openings with short extensions 
 
 ## Standing space and passenger capacity
 
+Standing-space hatch spacing varies linearly with configured density: 0.2 m at minimum density and 0.1 m at maximum density. Higher density produces tighter hatching.
+
 **Allow standing** and **Show standing space** are independent toggles, both enabled by default. Show standing space overlays the calculated usable standing floor in the plan. Hiding the overlay does not change capacity. Disabling standing sets available standing area and standing passenger capacity to zero while retaining seated capacity.
 
 Calculate:
