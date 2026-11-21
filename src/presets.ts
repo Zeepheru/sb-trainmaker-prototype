@@ -1,114 +1,174 @@
-import { DEFAULTS, DEFAULT_SECTION, DEFAULT_OPTIONS, SEATING_TYPES } from "./config.ts";
-import { normalize, calculate } from "./model.ts";
-import type {
-  LayoutOptions,
-  Preset,
-  SectionConfig,
-  SeatingType,
-  TrainConfig,
-  ValidatedPreset,
-} from "./types.ts";
+import { DEFAULT_GLOBALS, newCarType, newDesign, DECK_MODES } from "./design-config.ts";
+import { normalizeDesign } from "./train-model.ts";
+import { DEFAULT_SECTION, SEATING_TYPES } from "./config.ts";
+import type { CarType, DesignPreset, GlobalConfig } from "./design.ts";
+import type { SectionConfig } from "./types.ts";
 
-export const PRESET_VERSION = 1;
-const STORAGE_KEY = "train-layout-presets-v1";
+export const PRESET_VERSION = 2;
+export const STORAGE_KEY = "train-designer-presets-v2";
 const record = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
-
-function numericSetting(raw: Record<string, unknown>, key: string, fallback: number, path: string): number {
-  const value = Object.hasOwn(raw, key) ? raw[key] : fallback;
-  if (typeof value !== "number" || !Number.isFinite(value))
-    throw new Error(`${path}.${key} must be a finite number.`);
-  return value;
+function object(v: unknown, path: string): Record<string, unknown> {
+  if (!record(v)) throw Error(path + " must be an object.");
+  return v;
 }
-
-function numericSettings(raw: unknown): TrainConfig {
-  if (!record(raw)) throw new Error("config must be an object.");
-  const config = { ...DEFAULTS };
-  for (const key of Object.keys(DEFAULTS) as (keyof TrainConfig)[]) {
-    config[key] = numericSetting(raw, key, DEFAULTS[key], "config");
+function num(v: unknown, fallback: number, path: string): number {
+  if (v === undefined) return fallback;
+  if (typeof v !== "number" || !Number.isFinite(v)) throw Error(path + " must be a finite number.");
+  return v;
+}
+function bool(v: unknown, fallback: boolean, path: string): boolean {
+  if (v === undefined) return fallback;
+  if (typeof v !== "boolean") throw Error(path + " must be true or false.");
+  return v;
+}
+function str(v: unknown, fallback: string, path: string): string {
+  if (v === undefined) return fallback;
+  if (typeof v !== "string") throw Error(path + " must be text.");
+  return v;
+}
+function choice<T extends string>(v: unknown, fallback: T, allowed: readonly T[], path: string): T {
+  if (v === undefined) return fallback;
+  if (typeof v !== "string" || !allowed.includes(v as T)) throw Error("Unknown " + path + ".");
+  return v as T;
+}
+function carType(value: unknown, index: number): CarType {
+  const raw = object(value, "carTypes[" + index + "]"),
+    base = newCarType("type-" + (index + 1), "Car type " + (index + 1));
+  const t: CarType = {
+    id: str(raw.id, base.id, "id"),
+    name: str(raw.name, base.name, "name"),
+    length: num(raw.length, base.length, "length"),
+    symmetric: bool(raw.symmetric, true, "symmetric"),
+    mode: choice(raw.mode, "uniform", Object.keys(DECK_MODES) as CarType["mode"][], "deck mode"),
+    heightMode: choice(raw.heightMode, "minimum", ["minimum", "maximum", "custom"], "height mode"),
+    externalHeight: num(raw.externalHeight, base.externalHeight, "externalHeight"),
+    offsets: [...base.offsets],
+    ends: base.ends,
+    doors: { ...base.doors },
+    sections: {},
+  };
+  if (raw.offsets !== undefined) {
+    if (!Array.isArray(raw.offsets) || raw.offsets.length !== 4)
+      throw Error("offsets must contain four numbers.");
+    t.offsets = raw.offsets.map((v, i) => num(v, 2, "offsets[" + i + "]"));
   }
-  return config;
-}
-
-function sectionSettings(raw: unknown, path: string): SectionConfig {
-  if (!record(raw)) throw new Error(`${path} must be an object.`);
-  const type = Object.hasOwn(raw, "type") ? raw.type : DEFAULT_SECTION.type;
-  const seatsPerRow = numericSetting(raw, "seatsPerRow", DEFAULT_SECTION.seatsPerRow, path);
-  const occupiedWidth = numericSetting(raw, "occupiedWidth", DEFAULT_SECTION.occupiedWidth, path);
-  if (typeof type !== "string" || !Object.hasOwn(SEATING_TYPES, type))
-    throw new Error(`Unknown seating type in ${path}.`);
-  return { type: type as SeatingType, seatsPerRow, occupiedWidth };
-}
-
-function migrateAlias(source: Record<string, unknown> | undefined, key: string, aliases: string[]): boolean {
-  if (!source || Object.hasOwn(source, key)) return false;
-  const alias = aliases.find((name) => Object.hasOwn(source, name));
-  if (!alias) return false;
-  source[key] = source[alias];
-  return true;
-}
-
-// Only setting keys are accepted into app state; derived geometry is rebuilt.
-export function validatePreset(raw: unknown): ValidatedPreset {
-  if (!record(raw)) throw new Error("A preset must be a JSON object.");
-  if (raw.version !== undefined && raw.version !== PRESET_VERSION)
-    throw new Error(`Unsupported preset version: ${raw.version}.`);
-  if (raw.name !== undefined && typeof raw.name !== "string") throw new Error("Preset name must be text.");
-  const name = raw.name?.trim() || "Untitled preset";
-  if (!record(raw.config)) throw new Error("config must be an object.");
-  const sourceConfig = { ...raw.config };
-  const sourceOptions = record(raw.options) ? { ...raw.options } : undefined;
-  let migrated = false;
-  // Use the first end from older presets, falling back to the second when only
-  // that end was specified. Explicit shared settings take priority.
-  for (const [key, aliases] of [
-    ["endLength", ["end1Length", "end2Length"]],
-    ["gangwayWidth", ["end1GangwayWidth", "end2GangwayWidth"]],
-  ] as const) {
-    if (migrateAlias(sourceConfig, key, [...aliases])) migrated = true;
+  if (raw.ends !== undefined) {
+    if (!Array.isArray(raw.ends) || raw.ends.length !== 2) throw Error("ends must contain two entries.");
+    t.ends = raw.ends.map((v, i) => {
+      const e = object(v, "ends[" + i + "]");
+      return {
+        length: num(e.length, 0, "end length"),
+        kind: choice(e.kind, "occupied", ["occupied", "cab"], "end kind"),
+        aisle: bool(e.aisle, true, "aisle"),
+        driving: bool(e.driving, false, "driving"),
+      };
+    }) as CarType["ends"];
   }
-  if (migrateAlias(sourceOptions, "showGangways", ["end1Gangway", "end2Gangway"])) migrated = true;
-  const requestedConfig = numericSettings(sourceConfig);
-  const config = normalize(requestedConfig);
-  const count = (config.doorCount + 1) * 2;
-  const suppliedSections = raw.sections;
-  if (
-    suppliedSections !== undefined &&
-    (!Array.isArray(suppliedSections) || suppliedSections.length !== count)
-  ) {
-    throw new Error(`sections must contain ${count} entries in A1, B1, A2, B2 order.`);
+  if (raw.doors !== undefined)
+    t.doors = Object.fromEntries(
+      Object.entries(object(raw.doors, "doors")).map(([key, v]) => {
+        const d = object(v, "doors." + key);
+        return [
+          key,
+          {
+            count: num(d.count, 0, "door count"),
+            front: num(d.front, 1.5, "front offset"),
+            rear: num(d.rear, 1.5, "rear offset"),
+          },
+        ];
+      }),
+    );
+  if (raw.sections !== undefined)
+    t.sections = Object.fromEntries(
+      Object.entries(object(raw.sections, "sections")).map(([key, v]) => {
+        const s = object(v, "sections." + key);
+        const section: SectionConfig = {
+          type: choice(
+            s.type,
+            DEFAULT_SECTION.type,
+            Object.keys(SEATING_TYPES) as SectionConfig["type"][],
+            "seating type",
+          ),
+          seatsPerRow: num(s.seatsPerRow, 2, "seats per row"),
+          occupiedWidth: num(s.occupiedWidth, 0.8, "occupied width"),
+        };
+        if (s.direction !== undefined)
+          section.direction = choice<"left" | "right">(
+            s.direction,
+            "right",
+            ["left", "right"],
+            "seat direction",
+          );
+        return [key, section];
+      }),
+    );
+  return t;
+}
+export function validatePreset(value: unknown): { preset: DesignPreset; adjusted: boolean } {
+  const raw = object(value, "Preset");
+  if (raw.version !== PRESET_VERSION) throw Error("Unsupported preset version. Expected version 2.");
+  const input = object(raw.design, "design"),
+    defaultDesign = newDesign();
+  const globalRaw = input.globals === undefined ? {} : object(input.globals, "globals");
+  const globals = { ...DEFAULT_GLOBALS };
+  for (const key of Object.keys(globals) as (keyof GlobalConfig)[]) {
+    const v = globalRaw[key],
+      fallback = globals[key];
+    (globals as unknown as Record<string, unknown>)[key] =
+      key === "lowerFloorHeight" && (v === null || v === undefined)
+        ? null
+        : typeof fallback === "boolean"
+          ? bool(v, fallback, key)
+          : num(v, fallback ?? 0.35, key);
   }
-  const requestedSections = Array.from({ length: count }, (_, i) => {
-    return sectionSettings(suppliedSections === undefined ? {} : suppliedSections[i], `sections[${i}]`);
+  const types = input.carTypes === undefined ? defaultDesign.carTypes : input.carTypes;
+  if (!Array.isArray(types) || types.length === 0 || types.length > 100)
+    throw Error("carTypes must contain 1–100 entries.");
+  const carTypes = types.map(carType);
+  const ids = new Set(carTypes.map((t) => t.id));
+  if (ids.size !== carTypes.length || carTypes.some((t) => !t.id))
+    throw Error("Car type IDs must be nonempty and unique.");
+  const defaultTypeId = str(input.defaultTypeId, carTypes[0].id, "defaultTypeId");
+  if (!ids.has(defaultTypeId)) throw Error("Default car type does not exist.");
+  const instances =
+    input.cars === undefined ? [{ id: "car-1", typeId: defaultTypeId, reversed: false }] : input.cars;
+  if (!Array.isArray(instances) || !instances.length || instances.length > 200)
+    throw Error("cars must contain 1–200 entries.");
+  const cars = instances.map((v, i) => {
+    const c = object(v, "cars[" + i + "]");
+    const car = {
+      id: str(c.id, "car-" + (i + 1), "car id"),
+      typeId: str(c.typeId, defaultTypeId, "typeId"),
+      reversed: bool(c.reversed, false, "reversed"),
+    };
+    if (!ids.has(car.typeId)) throw Error("Car instance references an unknown type.");
+    return car;
   });
-  if (raw.options !== undefined && !record(raw.options)) throw new Error("options must be an object.");
-  const options = { ...DEFAULT_OPTIONS };
-  for (const key of Object.keys(DEFAULT_OPTIONS) as (keyof LayoutOptions)[]) {
-    const fallback = DEFAULT_OPTIONS[key];
-    const value = sourceOptions && Object.hasOwn(sourceOptions, key) ? sourceOptions[key] : fallback;
-    if (typeof value !== "boolean") throw new Error(`options.${key} must be true or false.`);
-    options[key] = value;
-  }
-  const sections = calculate(config, requestedSections).sections.map((s) => ({ ...s.config }));
-  const changed = <T extends object>(before: T, after: T): boolean =>
-    (Object.keys(before) as (keyof T)[]).some((key) => before[key] !== after[key]);
-  const adjusted =
-    migrated ||
-    changed(requestedConfig, config) ||
-    sections.some((section, i) => changed(requestedSections[i], section));
-  return { preset: { version: PRESET_VERSION, name, config, sections, options }, adjusted };
+  if (new Set(cars.map((c) => c.id)).size !== cars.length || cars.some((c) => !c.id))
+    throw Error("Car instance IDs must be nonempty and unique.");
+  const requested = { globals, carTypes, cars, defaultTypeId };
+  const design = normalizeDesign(requested);
+  return {
+    preset: {
+      version: 2,
+      name: str(raw.name, "Untitled train", "name").trim() || "Untitled train",
+      invalid: false,
+      design,
+    },
+    adjusted: JSON.stringify(requested) !== JSON.stringify(design),
+  };
 }
-
-export function parsePreset(text: string): ValidatedPreset {
+export function parsePreset(text: string) {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error("Invalid JSON. Check the file syntax.");
+    throw Error("Invalid JSON. Check the file syntax.");
   }
   return validatePreset(raw);
 }
-export function serializePreset(preset: Preset): string {
+export function serializePreset(preset: DesignPreset): string {
   return JSON.stringify(validatePreset(preset).preset, null, 2) + "\n";
 }
 export function presetFilename(name: string): string {
@@ -117,27 +177,26 @@ export function presetFilename(name: string): string {
       .trim()
       .replace(/[^a-z0-9_-]+/gi, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 80) || "train-layout") + ".json"
+      .slice(0, 80) || "train-design") + ".json"
   );
 }
-export function readPresetLibrary(): Preset[] {
+export function readPresetLibrary(): DesignPreset[] {
   try {
-    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const items: unknown = JSON.parse(raw);
-    if (!Array.isArray(items)) return [];
-    return items.flatMap((item) => {
-      try {
-        return [validatePreset(item).preset];
-      } catch {
-        return [];
-      }
-    });
+    const raw: unknown = JSON.parse(globalThis.localStorage?.getItem(STORAGE_KEY) ?? "[]");
+    return Array.isArray(raw)
+      ? raw.flatMap((v) => {
+          try {
+            return [validatePreset(v).preset];
+          } catch {
+            return [];
+          }
+        })
+      : [];
   } catch {
     return [];
   }
 }
-export function writePresetLibrary(items: readonly Preset[]): boolean {
+export function writePresetLibrary(items: readonly DesignPreset[]): boolean {
   try {
     if (!globalThis.localStorage) return false;
     globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
@@ -146,7 +205,7 @@ export function writePresetLibrary(items: readonly Preset[]): boolean {
     return false;
   }
 }
-export function downloadPreset(preset: Preset): void {
+export function downloadPreset(preset: DesignPreset) {
   const url = URL.createObjectURL(new Blob([serializePreset(preset)], { type: "application/json" }));
   const link = document.createElement("a");
   try {

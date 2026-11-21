@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ASSUMPTIONS as A, DEFAULTS, PARAMETERS as P } from "../src/config.ts";
-import { calculate, limits, normalize, rectangleUnionArea, resolveBay } from "../src/model.ts";
+import {
+  calculate,
+  limits,
+  normalize,
+  rectangleUnionArea,
+  resolveBay,
+  subtractRectangles,
+} from "../src/model.ts";
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
 const configs = (c, type, seatsPerRow = 2) =>
   Array.from({ length: (c.doorCount + 1) * 2 }, () => ({ type, seatsPerRow }));
@@ -16,6 +23,31 @@ test("empty sections make the entire interior available, including vestibules", 
   const r = calculate(DEFAULTS, configs(DEFAULTS, "empty"));
   assert.equal(r.seats, 0);
   close(r.standingArea, r.floorArea);
+});
+test("standing geometry clips overlapping exclusions without reopening their intersection", () => {
+  const floor = { x: 0, y: 0, width: 10, height: 4 };
+  const exclusions = [
+    { x: -1, y: -1, width: 4, height: 3 },
+    { x: 2, y: 1, width: 4, height: 4 },
+    { x: 7, y: 0, width: 0, height: 4 },
+    { x: 12, y: 0, width: 2, height: 4 },
+  ];
+  const spaces = subtractRectangles([floor], exclusions);
+  close(
+    spaces.reduce((area, r) => area + r.width * r.height, 0),
+    23,
+  );
+  close(rectangleUnionArea(spaces), 23);
+  for (const r of spaces) {
+    assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= 10 && r.y + r.height <= 4);
+    for (const e of exclusions.filter((e) => e.width > 0 && e.height > 0))
+      assert.ok(
+        Math.min(r.x + r.width, e.x + e.width) - Math.max(r.x, e.x) <= 1e-8 ||
+          Math.min(r.y + r.height, e.y + e.height) - Math.max(r.y, e.y) <= 1e-8,
+      );
+  }
+  assert.deepEqual(subtractRectangles([floor], []), [floor]);
+  assert.deepEqual(subtractRectangles([floor], [{ x: -1, y: -1, width: 12, height: 6 }]), []);
 });
 test("occupied sections preserve the minimum aisle and door vestibules", () => {
   const r = calculate(DEFAULTS, configs(DEFAULTS, "occupied"));
@@ -53,9 +85,9 @@ test("same-direction transverse seating reserves front-edge clearance once per b
   for (const section of r.sections) {
     const rows = section.seats.length / section.config.seatsPerRow;
     assert.ok(rows > 0);
-    assert.ok(section.seats.every(seat => seat.facing === "right"));
-    const frontEdge = Math.max(...section.seats.map(seat => seat.x + seat.width));
-    const backEdge = Math.min(...section.seats.map(seat => seat.x));
+    assert.ok(section.seats.every((seat) => seat.facing === "right"));
+    const frontEdge = Math.max(...section.seats.map((seat) => seat.x + seat.width));
+    const backEdge = Math.min(...section.seats.map((seat) => seat.x));
     const footprint = section.occupied[0];
     close(footprint.x, backEdge);
     close(footprint.x + footprint.width - frontEdge, A.seatEdgeClearance);
@@ -68,7 +100,12 @@ test("same-direction transverse seating reserves front-edge clearance once per b
   assert.equal(r.standingPassengers, Math.floor(r.standingArea * c.standingDensity));
 });
 test("transverse row counts require room for the leading clearance inside the bay", () => {
-  for (const [doorOffset, rows] of [[0.8, 0], [0.85, 1], [1.6, 1], [1.65, 2]]) {
+  for (const [doorOffset, rows] of [
+    [0.8, 0],
+    [0.85, 1],
+    [1.6, 1],
+    [1.65, 2],
+  ]) {
     const c = normalize({ ...DEFAULTS, doorOffset });
     const r = calculate(c, configs(c, "transverse", 1));
     for (const section of [r.sections[0], r.sections[1], ...r.sections.slice(-2)]) {
@@ -124,13 +161,25 @@ test("geometry stays inside the car and area balances across parameter combinati
         for (const doorWidth of [0.8, 2])
           for (const doorOffset of [0.5, 3])
             for (const type of ["empty", "occupied", "longitudinal", "transverse", "box"]) {
-              const c = normalize({ ...DEFAULTS, length, width, doorCount, doorWidth, doorOffset, seatWidth: 0.6 });
+              const c = normalize({
+                ...DEFAULTS,
+                length,
+                width,
+                doorCount,
+                doorWidth,
+                doorOffset,
+                seatWidth: 0.6,
+              });
               const r = calculate(c, configs(c, type, 3));
               const bound = limits(c);
-              for (const key of ["doorWidth", "doorOffset", "doorCount"]) assert.ok(c[key] <= bound[key] + 1e-7);
+              for (const key of ["doorWidth", "doorOffset", "doorCount"])
+                assert.ok(c[key] <= bound[key] + 1e-7);
               assert.ok(r.standingArea >= 0 && r.standingArea <= r.floorArea);
               close(r.standingArea + r.occupiedArea, r.floorArea);
-              close(r.sections.reduce((sum, s) => sum + s.length / 2, 0) + c.doorWidth * c.doorCount, r.innerLength);
+              close(
+                r.sections.reduce((sum, s) => sum + s.length / 2, 0) + c.doorWidth * c.doorCount,
+                r.innerLength,
+              );
               for (const s of r.sections)
                 for (const seat of [...s.seats, ...s.occupied]) {
                   assert.ok(seat.x >= s.start - 1e-7 && seat.x + seat.width <= s.start + s.length + 1e-7);
@@ -180,7 +229,8 @@ test("all opposite arrangement pairs preserve a physical aisle and balance stand
         for (const typeB of types) {
           const c = normalize({ ...DEFAULTS, width, seatWidth: 0.6, aisleWidth });
           const a = configs(c, "empty");
-          for (let i = 0; i < a.length; i++) a[i] = { type: i % 2 ? typeB : typeA, seatsPerRow: i % 2 ? 3 : 1 };
+          for (let i = 0; i < a.length; i++)
+            a[i] = { type: i % 2 ? typeB : typeA, seatsPerRow: i % 2 ? 3 : 1 };
           const r = calculate(c, a);
           for (const s of r.sections) {
             const aisleTop = r.bays[s.bay].start,
@@ -448,7 +498,7 @@ test("end passages stay centered independently of asymmetric bay offsets", () =>
   for (const end of r.endAreas) {
     close(end.center, c.width / 2);
     close(end.y + end.height / 2, c.width / 2);
-    const blocks = r.fixedOccupied.filter(b => b.index === end.index);
+    const blocks = r.fixedOccupied.filter((b) => b.index === end.index);
     close(blocks[0].height, blocks[1].height);
   }
   close(r.sections[0].start, A.wall + c.endLength);
@@ -469,9 +519,12 @@ test("end regions own their whole length, including passages wider than the seat
         assert.ok(rect.x + rect.width <= c.length - A.wall - c.endLength + 1e-7);
       }
     }
-    close(r.sections.reduce((sum, s) => sum + s.standingArea, 0) +
-      r.endAreas.reduce((sum, end) => sum + end.standingArea, 0) +
-      c.doorCount * c.doorWidth * r.innerWidth, r.standingArea);
-    assert.ok(calculate(c, configs(c, type), false).endAreas.every(end => end.standingArea === 0));
+    close(
+      r.sections.reduce((sum, s) => sum + s.standingArea, 0) +
+        r.endAreas.reduce((sum, end) => sum + end.standingArea, 0) +
+        c.doorCount * c.doorWidth * r.innerWidth,
+      r.standingArea,
+    );
+    assert.ok(calculate(c, configs(c, type), false).endAreas.every((end) => end.standingArea === 0));
   }
 });

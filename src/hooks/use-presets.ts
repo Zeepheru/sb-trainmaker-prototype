@@ -7,18 +7,17 @@ import {
   validatePreset,
   writePresetLibrary,
 } from "../presets.ts";
-import type { LayoutOptions, Preset, SectionConfig, TrainConfig, ValidatedPreset } from "../types.ts";
+import type { Design, DesignPreset as Preset } from "../design.ts";
+type ValidatedPreset = ReturnType<typeof validatePreset>;
 
 interface PresetSource {
-  config: TrainConfig;
-  sections: readonly SectionConfig[];
-  options: LayoutOptions;
+  design: Design;
   onLoad: (preset: Preset) => void;
 }
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-export function usePresets({ config, sections, options, onLoad }: PresetSource) {
+export function usePresets({ design, onLoad }: PresetSource) {
   const [presets, setPresets] = useState(readPresetLibrary);
   const [presetName, setPresetName] = useState("My preset");
   const [chosenPreset, setChosenPreset] = useState("");
@@ -28,9 +27,8 @@ export function usePresets({ config, sections, options, onLoad }: PresetSource) 
   function currentPreset(): Preset {
     return validatePreset({
       name: presetName,
-      config,
-      sections,
-      options,
+      version: 2,
+      design,
     }).preset;
   }
   function presetFeedback(text: string, error = false) {
@@ -101,6 +99,25 @@ export function usePresets({ config, sections, options, onLoad }: PresetSource) 
     loadPreset,
     importPreset,
     exportPreset,
+    deletePreset: (name: string) => {
+      const items = presets.filter((p) => p.name !== name);
+      setPresets(items);
+      if (chosenPreset === name) setChosenPreset("");
+      presetFeedback(
+        writePresetLibrary(items)
+          ? "Saved design deleted."
+          : "Deleted for this session; browser storage is unavailable.",
+      );
+    },
+    deleteAll: () => {
+      setPresets([]);
+      setChosenPreset("");
+      presetFeedback(
+        writePresetLibrary([])
+          ? "Saved designs deleted."
+          : "Deleted for this session; browser storage is unavailable.",
+      );
+    },
   };
 }
 

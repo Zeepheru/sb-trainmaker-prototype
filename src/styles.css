@@ -1,12 +1,90 @@
+@font-face {
+  font-family: "Inter";
+  src: url("../prototype-ui/fonts/inter/Inter-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("../prototype-ui/fonts/inter/Inter-Italic.otf") format("opentype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("../prototype-ui/fonts/inter/Inter-SemiBold.otf") format("opentype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("../prototype-ui/fonts/inter/Inter-SemiBoldItalic.otf") format("opentype");
+  font-weight: 600;
+  font-style: italic;
+  font-display: swap;
+}
+/* Register the regular face separately: the preserved game stylesheet's
+   malformed opening rule prevents its first @font-face from being parsed. */
+@font-face {
+  font-family: "TeX Gyre Heros";
+  src: url("../prototype-ui/fonts/tex-gyre/texgyreheros-regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roboto Mono";
+  src: url("../prototype-ui/fonts/roboto-mono/RobotoMono-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --diagram-bg: #f6f9fd;
+  --diagram-line: #345c89;
+  --diagram-seat: #d7e5f6;
+  --diagram-cabin: #e8f0f6;
+  --diagram-occupied: #cbd5df;
+  --diagram-cab: #b5c8db;
+  --diagram-stair: #e2e8ed;
+  --diagram-hatch: #63a8b5;
+  --diagram-boundary: #9eb4ce;
+  --diagram-selected: #214e8c;
+  --diagram-hover: #345c8910;
+  --diagram-focus: #345c8920;
+}
+.dark {
+  --diagram-bg: #17212c;
+  --diagram-line: #a9c7eb;
+  --diagram-seat: #344f70;
+  --diagram-cabin: #253546;
+  --diagram-occupied: #414d5b;
+  --diagram-cab: #3d5873;
+  --diagram-stair: #344353;
+  --diagram-hatch: #4b8293;
+  --diagram-boundary: #5f7a99;
+  --diagram-selected: #8abaff;
+  --diagram-hover: #a9c7eb14;
+  --diagram-focus: #8abaff26;
+}
+html[data-trainmaker-theme="light"] {
+  color-scheme: light;
+}
+html[data-trainmaker-theme="dark"] {
+  color-scheme: dark;
+}
 body {
   margin: 0;
   min-width: 320px;
-  font-family: var(--font-tex-gyre);
+  font-family: var(--font-sans);
   background: hsl(var(--background));
   color: hsl(var(--foreground));
 }
 main {
-  max-width: 1220px;
+  max-width: 1640px;
   padding: 16px 20px 32px;
   margin: auto;
 }
@@ -32,13 +110,29 @@ h1 {
 }
 .panel-toggle {
   display: flex;
-  justify-content: space-between;
-  width: 100%;
+  position: static;
+  justify-content: flex-start;
+  max-width: 100%;
   height: auto;
   padding: 0;
   font: inherit;
   text-align: left;
   white-space: normal;
+}
+/* Stretch the collapse target across the heading without nesting the tooltip button. */
+.panel-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.panel-collapse-indicator {
+  margin-left: auto;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.panel-heading .hint-button {
+  position: relative;
+  z-index: 1;
 }
 .panel-content[hidden] {
   display: none;
@@ -52,15 +146,15 @@ h1 {
 }
 .blueprint-scroll {
   overflow-x: auto;
-  border: 1px solid hsl(var(--border));
-  background: #f6f9fd;
+  border: 0px solid hsl(var(--border));
+  background: transparent;
 }
 .blueprint {
   display: block;
   width: 100%;
   min-width: 760px;
   max-height: 280px;
-  color: #345c89;
+  color: var(--diagram-line);
 }
 .drawing {
   stroke: currentColor;
@@ -71,7 +165,7 @@ h1 {
   stroke: none;
   text-anchor: middle;
   font-size: 0.21px;
-  font-family: var(--font-tex-gyre);
+  font-family: var(--font-sans);
 }
 .seating-section {
   cursor: pointer;
@@ -79,23 +173,23 @@ h1 {
 }
 .section-hit {
   fill: transparent;
-  stroke: #9eb4ce;
+  stroke: var(--diagram-boundary);
   stroke-dasharray: 0.08 0.06;
   stroke-width: 0.015;
 }
 .seating-section:hover .section-hit {
-  fill: #345c8910;
-  stroke: #345c89;
+  fill: var(--diagram-hover);
+  stroke: var(--diagram-line);
   stroke-width: 0.04;
 }
 .seating-section.selected .section-hit,
 .seating-section:focus-visible .section-hit {
-  stroke: #214e8c;
+  stroke: var(--diagram-selected);
   stroke-width: 0.06;
   stroke-dasharray: none;
 }
 .seating-section:focus-visible .section-hit {
-  fill: #345c8920;
+  fill: var(--diagram-focus);
 }
 .seat-shapes,
 .section-label {
@@ -105,7 +199,7 @@ h1 {
   font-size: 0.23px;
   font-weight: 700;
   paint-order: stroke;
-  stroke: #f6f9fd;
+  stroke: var(--diagram-bg);
   stroke-width: 0.06;
 }
 .legend,
@@ -125,22 +219,28 @@ h1 {
   display: inline-block;
   width: 16px;
   height: 12px;
-  border: 1px solid #345c89;
+  border: 1px solid var(--diagram-line);
 }
 .key-occupied {
-  background: #cbd5df;
+  background: var(--diagram-occupied);
 }
 .fixed-end {
   cursor: default;
 }
 .key-seat {
-  background: #d7e5f6;
+  background: var(--diagram-seat);
 }
 .key-standing {
-  background: repeating-linear-gradient(135deg, transparent, transparent 3px, #63a8b5 3px, #63a8b5 4px);
+  background: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 3px,
+    var(--diagram-hatch) 3px,
+    var(--diagram-hatch) 4px
+  );
 }
 .legend .key-selected {
-  border: 2px solid #214e8c;
+  border: 2px solid var(--diagram-selected);
 }
 .status {
   min-height: 18px;
@@ -172,33 +272,50 @@ h1 {
 .stat dd {
   margin: 0;
   justify-self: end;
-  font-family: "Roboto Mono", monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .configuration {
+  display: block;
+  column-width: 360px;
+  column-gap: 12px;
+}
+.car-stat-list {
+  display: block;
+  columns: 280px 3;
+  column-gap: 24px;
+}
+.car-stat-list .stat {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  break-inside: avoid;
+  margin-bottom: 6px;
+}
+.configuration > * {
+  break-inside: avoid;
+  margin-bottom: 12px;
 }
 .fields {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
 }
 .field {
   display: grid;
   gap: 4px;
 }
 .panel-heading {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .panel-heading .panel-title {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
 }
 .hint-button {
@@ -228,6 +345,19 @@ h1 {
   gap: 4px;
   flex: 1;
   min-width: 0;
+}
+.field-label {
+  flex: 1;
+  min-width: 0;
+}
+.field-subtitle {
+  display: flex;
+  align-items: center;
+  height: 10px;
+  min-height: 0;
+  font-size: 10px;
+  line-height: 10px;
+  color: hsl(var(--muted-foreground));
 }
 .control-label label {
   font-size: 12px;
@@ -387,9 +517,6 @@ summary:focus-visible {
     align-items: start;
     gap: 12px;
   }
-  .configuration {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .legend {
     gap: 12px;
   }
@@ -435,21 +562,229 @@ summary:focus-visible {
   flex-wrap: wrap;
   gap: 8px;
 }
-.super-compact .panel-header {
-  padding: 8px 12px 6px;
+.designer-workspace {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
 }
-.super-compact .panel-content {
-  padding: 0 12px 8px;
+.stats-sidebar {
+  position: sticky;
+  top: 12px;
 }
-.super-compact .fields {
-  gap: 5px;
+.stats-sidebar .stat-list {
+  font-size: 11px;
+  gap: 7px 8px;
 }
-.super-compact .configuration {
+.stats-sidebar .stat dd {
+  white-space: normal;
+  text-align: right;
+  max-width: 180px;
+}
+.stats-sidebar .stat dt {
+  align-self: start;
+}
+.front-view {
+  display: block;
+  margin: 0 auto 12px;
+  color: var(--diagram-line);
+}
+.front-view text,
+.train-plan text {
+  fill: currentColor;
+  stroke: none;
+  text-anchor: middle;
+  font-size: 0.2px;
+}
+.main-editor {
+  min-width: 0;
+}
+.main-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.tab-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.car-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.car-type-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 12px 24px;
+  align-items: start;
+}
+.train-plan {
+  display: block;
+  width: 100%;
+  min-width: 440px;
+  color: var(--diagram-line);
+  max-height: 380px;
+}
+.interior-direction {
+  margin: 4px 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+.profile-plan {
+  min-height: 150px;
+}
+.both-plan {
+  max-height: 520px;
+}
+.set-view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.set-view-controls > * {
+  flex: 1 1 260px;
+}
+.deck-choices {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.deck-choices button {
+  width: 100%;
+  font-size: 11px;
+}
+.deck-choices > .deck-choice {
+  flex: 1 1 45%;
+}
+.deck-mode-unavailable {
+  margin-top: 6px;
+}
+.set-navigator {
+  display: flex;
+  align-items: stretch;
+  position: relative;
+  margin: 12px 0;
+  padding: 8px 16px;
   gap: 8px;
+  min-height: 52px;
 }
-.super-compact .field {
-  gap: 0;
+.set-navigator.standard-size {
+  overflow-x: auto;
+  padding-bottom: 12px;
 }
-.super-compact .field-heading {
+.set-navigator.fit-all {
+  width: 100%;
+  overflow-x: hidden;
+}
+.set-navigator .car-instance .train-plan {
+  /* Button sizes child SVGs as icons; interior drawings retain their aspect ratio. */
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.fit-all .car-instance {
+  padding: 8px 0;
+  border-width: 0;
+  box-shadow: inset 0 0 0 1px hsl(var(--border));
+}
+.fit-all .car-name {
+  padding: 0 2px;
+}
+.car-slot {
+  position: relative;
+  min-width: 0;
+}
+.car-instance {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 4px;
+  font-size: 12px;
+}
+.car-instance.current {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+.set-navigator[data-view="side-on"] .car-instance {
+  justify-content: space-between;
+}
+.car-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insert-car {
+  position: absolute;
+  z-index: 2;
+  left: -18px;
+  top: calc(50% - 14px);
+  width: 26px;
+  height: 28px;
+  padding: 0;
+  opacity: 0;
+  background: hsl(var(--background));
+}
+.car-slot:hover .insert-car,
+.insert-car:focus-visible,
+.end-insert {
+  opacity: 1;
+}
+.end-insert {
+  position: static;
+  flex-shrink: 0;
+  align-self: center;
+}
+.type-row {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  margin-bottom: 4px;
+}
+.type-row > :first-child {
+  flex: 1;
+  justify-content: start;
+  min-width: 0;
+}
+.type-row > span {
+  font-variant-numeric: tabular-nums;
+}
+.type-actions {
+  margin-top: 12px;
+}
+.performance-chart {
+  display: block;
+  width: 100%;
+  max-height: 190px;
+  color: hsl(var(--primary));
+}
+.performance-chart text {
+  fill: hsl(var(--muted-foreground));
+  font-size: 10px;
+}
+@media (max-width: 1200px) {
+  .car-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 800px) {
+  .designer-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stats-sidebar {
+    position: static;
+  }
+  .stats-sidebar .stat dd {
+    max-width: none;
+  }
 }

@@ -1,129 +1,236 @@
 import { useState } from "react";
-import { DEFAULTS, DEFAULT_OPTIONS, DEFAULT_SECTION } from "../config.ts";
-import { calculate, limits, normalize } from "../model.ts";
-import type { LayoutOptions, Preset, SectionConfig, TrainConfig } from "../types.ts";
+import {
+  calculateCar,
+  doorSectionBounds,
+  editCarType,
+  editGlobal,
+  editSection,
+  initialDesign,
+  normalizeDesign,
+  setStatistics,
+} from "../train-model.ts";
+import type { CarType, Design, DesignPreset, GlobalConfig } from "../design.ts";
+import type { SectionConfig } from "../types.ts";
 
-const defaultSections = (): SectionConfig[] =>
-  Array.from({ length: (DEFAULTS.doorCount + 1) * 2 }, () => ({ ...DEFAULT_SECTION }));
-
+export type Selection = { kind: "section"; key: string } | { kind: "end"; index: 0 | 1 } | null;
 export function useDesigner() {
-  const [revision, setRevision] = useState(0);
-  const [config, setConfig] = useState<TrainConfig>({ ...DEFAULTS });
-  const [sections, setSections] = useState(defaultSections);
-  const [options, setOptions] = useState<LayoutOptions>({ ...DEFAULT_OPTIONS });
-  const [selected, setSelected] = useState<number | null>(0);
+  const [design, setDesign] = useState(initialDesign);
+  const [typeId, setTypeId] = useState("type-1");
+  const [instanceId, setInstanceId] = useState<string | null>("car-1");
+  const [selected, setSelected] = useState<Selection>(null);
   const [copyMode, setCopyMode] = useState(false);
-  const [message, setMessage] = useState("Section A1 selected.");
-  const layout = calculate(config, sections, options.standingAllowed);
-  const section = selected === null ? null : layout.sections[selected];
-  const bounds = limits(config);
-  function applyPreset(preset: Preset) {
-    setConfig(preset.config);
-    setSections(preset.sections);
-    setOptions(preset.options);
-    setSelected(0);
-    setCopyMode(false);
-    setRevision((n) => n + 1);
-    setMessage("Section A1 selected.");
+  const [message, setMessage] = useState("");
+  const type = design.carTypes.find((t) => t.id === typeId) ?? design.carTypes[0];
+  const layout = calculateCar(design.globals, type);
+  const section =
+    selected?.kind === "section" ? layout.sections.find((s) => s.key === selected.key) : undefined;
+  const end = selected?.kind === "end" ? layout.ends[selected.index] : undefined;
+  const stats = setStatistics(design);
+  const commit = (next: Design) => setDesign(normalizeDesign(next));
+  const uid = (prefix: string, used: { id: string }[]) => {
+    let n = 1;
+    while (used.some((x) => x.id === prefix + "-" + n)) n++;
+    return prefix + "-" + n;
+  };
+  function updateGlobal(key: keyof GlobalConfig, value: GlobalConfig[keyof GlobalConfig]) {
+    setDesign((current) => editGlobal(current, key, value));
   }
-  function commit(
-    nextConfig: TrainConfig,
-    nextSections: readonly SectionConfig[],
-    preferredIndex = selected,
-  ) {
-    const resolved = calculate(nextConfig, nextSections, true, preferredIndex ?? undefined);
-    setConfig(nextConfig);
-    setSections(resolved.sections.map((s) => ({ ...s.config })));
+  function updateType(patch: Partial<CarType>) {
+    setDesign((current) => editCarType(current, type.id, patch));
   }
-  function updateConfig(name: keyof TrainConfig, value: number) {
-    const next = normalize({ ...config, [name]: value });
-    commit(next, sections);
-    setSelected((i) => (i === null ? null : Math.min(Math.floor(i / 2), next.doorCount) * 2 + (i % 2)));
+  function selectType(id: string) {
+    setTypeId(id);
+    setInstanceId(null);
+    setSelected(null);
     setCopyMode(false);
-    if (
-      (next.doorOffset !== config.doorOffset && name !== "doorOffset") ||
-      (next.doorWidth !== config.doorWidth && name !== "doorWidth")
-    ) {
-      setMessage("Door dimensions adjusted to keep openings and seating sections within the car.");
+  }
+  function selectInstance(id: string) {
+    const car = design.cars.find((c) => c.id === id);
+    if (car) {
+      selectType(car.typeId);
+      setInstanceId(id);
     }
-    if (name !== "endLength" && next.endLength !== config.endLength) {
-      setMessage("End occupied lengths adjusted to stop at the nearest doors.");
-    }
+  }
+  function pickSection(key: string) {
+    if (copyMode && section) {
+      const source = layout.sections.find((s) => s.key === key);
+      if (source) setDesign((current) => editSection(current, type.id, section.key, source.config));
+      setCopyMode(false);
+    } else setSelected({ kind: "section", key });
   }
   function updateSection(patch: Partial<SectionConfig>) {
-    if (selected === null) return;
-    commit(
-      config,
-      sections.map((s, i) => (i === selected ? { ...s, ...patch } : s)),
-    );
+    if (section) setDesign((current) => editSection(current, type.id, section.key, patch));
   }
-  function copyTo(allSections: boolean) {
-    if (selected === null || !section) return;
-    const otherSide = selected ^ 1;
-    commit(
-      config,
-      sections.map((s, i) => (allSections || i === otherSide ? { ...section.config } : s)),
-    );
+  function copyTo(all: boolean) {
+    if (!section) return;
+    let next = design;
+    for (const s of layout.sections.filter(
+      (s) => all || (s.deckId === section.deckId && s.bay === section.bay && s.side !== section.side),
+    ))
+      next = editSection(next, type.id, s.key, section.config);
+    setDesign(next);
     setCopyMode(false);
-    setMessage(
-      `Copied section ${section.label} to ${allSections ? "all sections" : layout.sections[otherSide].label}. Layouts adapt to the available width.`,
-    );
   }
-  function pickSection(index: number) {
-    if (copyMode && section) {
-      if (index === selected) {
-        setMessage("Choose a different section to copy from.");
-        return;
+  function updateEnd(index: 0 | 1, patch: Partial<CarType["ends"][0]>) {
+    const ends = structuredClone(type.ends);
+    ends[type.symmetric ? 0 : index] = { ...ends[type.symmetric ? 0 : index], ...patch };
+    updateType({ ends });
+  }
+  function updateDoors(deckId: string, patch: Partial<CarType["doors"][string]>) {
+    let target = deckId,
+      changes = patch;
+    if (type.symmetric) {
+      const deck = layout.decks.find((d) => d.id === deckId)!;
+      const mirror = layout.decks.find(
+        (d) =>
+          d.level === deck.level &&
+          Math.abs(d.start + d.end + deck.start + deck.end - 2 * layout.physicalLength) < 1e-6 &&
+          d.start < deck.start,
+      );
+      if (mirror) {
+        target = mirror.id;
+        const source = layout.doorSettings[mirror.id];
+        const { front, rear, ...rest } = patch;
+        changes = {
+          ...rest,
+          ...(rear !== undefined ? { front: rear } : {}),
+          ...(front !== undefined
+            ? (patch.count ?? source.count) === 1
+              ? { front: source.front + source.rear - front }
+              : { rear: front }
+            : {}),
+        };
       }
-      updateSection({ ...layout.sections[index].config });
-      setCopyMode(false);
-      setMessage(`Copied section ${layout.sections[index].label} to section ${section.label}.`);
-    } else {
-      setSelected(index);
-      setMessage(`Section ${layout.sections[index].label} selected.`);
+    }
+    updateType({
+      doors: {
+        ...type.doors,
+        [target]: { ...(type.doors[target] ?? { count: 0, front: 1.5, rear: 1.5 }), ...changes },
+      },
+    });
+  }
+  function centerDoors(deckId: string) {
+    const deck = layout.decks.find((d) => d.id === deckId);
+    const doors = layout.doors.filter((d) => d.deckId === deckId).sort((a, b) => a.x - b.x);
+    if (!deck || !doors.length) return;
+    const { start, end } = doorSectionBounds(deck, layout.stairs);
+    const shift = (start + end - doors[0].x - doors.at(-1)!.x - doors.at(-1)!.width) / 2;
+    const settings = layout.doorSettings[deckId];
+    updateDoors(deckId, { front: settings.front + shift, rear: settings.rear - shift });
+  }
+  function addInstance(index: number) {
+    const next = structuredClone(design),
+      id = uid("car", next.cars);
+    next.cars.splice(index, 0, { id, typeId: next.defaultTypeId, reversed: false });
+    commit(next);
+    selectType(next.defaultTypeId);
+    setInstanceId(id);
+  }
+  function deleteInstance() {
+    if (!instanceId || design.cars.length === 1) return;
+    const next = structuredClone(design);
+    next.cars = next.cars.filter((c) => c.id !== instanceId);
+    commit(next);
+    selectInstance(next.cars[0].id);
+  }
+  function moveInstance(from: number, to: number) {
+    if (from < 0 || from >= design.cars.length || to < 0 || to >= design.cars.length) return;
+    const next = structuredClone(design),
+      [car] = next.cars.splice(from, 1);
+    next.cars.splice(to, 0, car);
+    commit(next);
+  }
+  function changeInstance(patch: Partial<Design["cars"][number]>) {
+    const next = structuredClone(design),
+      car = next.cars.find((c) => c.id === instanceId);
+    if (!car) return;
+    Object.assign(car, patch);
+    commit(next);
+    if (patch.typeId) {
+      selectType(patch.typeId);
+      setInstanceId(car.id);
     }
   }
+  function addType(duplicate = false) {
+    const next = structuredClone(design),
+      id = uid("type", next.carTypes);
+    const source = duplicate ? type : next.carTypes.find((t) => t.id === next.defaultTypeId)!;
+    next.carTypes.push({
+      ...structuredClone(source),
+      id,
+      name: duplicate ? source.name + " (copy)" : "Car type " + (next.carTypes.length + 1),
+    });
+    commit(next);
+    selectType(id);
+  }
+  function deleteType() {
+    if (type.id === design.defaultTypeId || design.cars.some((c) => c.typeId === type.id)) return;
+    const next = structuredClone(design);
+    next.carTypes = next.carTypes.filter((t) => t.id !== type.id);
+    commit(next);
+    selectType(next.defaultTypeId);
+  }
+  function copyType(id: string) {
+    const source = design.carTypes.find((t) => t.id === id);
+    if (source) updateType({ ...structuredClone(source), id: type.id, name: type.name });
+    setSelected(null);
+  }
+  function applyPreset(preset: DesignPreset) {
+    commit(preset.design);
+    selectType(preset.design.carTypes[0].id);
+    setInstanceId(preset.design.cars[0].id);
+    setMessage("Loaded " + preset.name + ".");
+  }
   function resetAll() {
-    setConfig({ ...DEFAULTS });
-    setSections(defaultSections());
-    setRevision((n) => n + 1);
-    setOptions({ ...DEFAULT_OPTIONS });
-    setSelected(0);
-    setCopyMode(false);
-    setMessage("All parameters reset to defaults.");
-  }
-  function updateOption(name: keyof LayoutOptions, value: boolean) {
-    setOptions((current) => ({ ...current, [name]: value }));
-  }
-  function toggleCopyMode() {
-    if (!section) return;
-    setCopyMode((current) => !current);
+    const next = initialDesign();
+    setDesign(next);
+    selectType(next.carTypes[0].id);
+    setInstanceId(next.cars[0].id);
+    setMessage("Design reset.");
   }
   function deselectSection() {
     setSelected(null);
     setCopyMode(false);
-    setMessage("No section selected.");
   }
   return {
-    config,
-    options,
+    design,
+    type,
+    layout,
+    stats,
+    section,
+    end,
     selected,
     copyMode,
     message,
-    revision,
-    layout,
-    section,
-    bounds,
-    updateConfig,
-    updateSection,
-    updateOption,
-    copyTo,
+    typeId: type.id,
+    instanceId,
+    updateGlobal,
+    updateType,
+    selectType,
+    selectInstance,
+    deselectInstance: () => setInstanceId(null),
     pickSection,
-    deselectSection,
-    toggleCopyMode,
-    resetAll,
+    updateSection,
+    copyTo,
+    updateEnd,
+    updateDoors,
+    centerDoors,
+    addInstance,
+    deleteInstance,
+    moveInstance,
+    changeInstance,
+    addType,
+    deleteType,
+    copyType,
     applyPreset,
+    resetAll,
+    deselectSection,
+    pickEnd: (index: 0 | 1) => {
+      setSelected({ kind: "end", index });
+      setCopyMode(false);
+    },
+    toggleCopyMode: () => setCopyMode((v) => !v),
+    setDefaultType: () => commit({ ...design, defaultTypeId: type.id }),
   };
 }
-
 export type Designer = ReturnType<typeof useDesigner>;

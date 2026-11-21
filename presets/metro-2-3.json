@@ -1,65 +1,134 @@
 {
-  "version": 1,
-  "name": "Metro 2-3",
-  "config": {
-    "length": 20,
-    "width": 3.2,
-    "height": 3.6,
-    "doorCount": 3,
-    "doorOffset": 1.5,
-    "doorWidth": 1.4,
-    "endLength": 0,
-    "gangwayWidth": 1,
-    "seatWidth": 0.45,
-    "seatPitch": 0.8,
-    "aisleWidth": 0.6,
-    "standingDensity": 4
-  },
-  "sections": [
-    {
-      "type": "transverse",
-      "seatsPerRow": 2,
-      "occupiedWidth": 0.8
+  "version": 2,
+  "name": "Metro 2–3",
+  "invalid": false,
+  "design": {
+    "globals": {
+      "width": 3.2,
+      "interCarGap": 0.3,
+      "maxHeight": 5.5,
+      "midFloorHeight": 1.1,
+      "lowerFloorHeight": null,
+      "cabinHeight": 2.1,
+      "gauge": 1.435,
+      "doorWidth": 1.4,
+      "aisleWidth": 0.6,
+      "gangwayWidth": 1,
+      "seatWidth": 0.45,
+      "seatPitch": 0.8,
+      "standingDensity": 4,
+      "minSets": 1,
+      "maxSets": 3,
+      "maxSpeed": 90,
+      "a0": 1.12,
+      "a1": 1.12,
+      "v1": 31,
+      "v2": 61,
+      "exponent": 2,
+      "deceleration": 1.34,
+      "carCost": 2700000,
+      "trainHourlyCost": 250,
+      "carHourlyCost": 25,
+      "standingAllowed": true,
+      "showStanding": true,
+      "drivingGangway": false,
+      "nonDrivingGangway": true
     },
-    {
-      "type": "transverse",
-      "seatsPerRow": 3,
-      "occupiedWidth": 0.8
-    },
-    {
-      "type": "transverse",
-      "seatsPerRow": 2,
-      "occupiedWidth": 0.8
-    },
-    {
-      "type": "transverse",
-      "seatsPerRow": 3,
-      "occupiedWidth": 0.8
-    },
-    {
-      "type": "transverse",
-      "seatsPerRow": 2,
-      "occupiedWidth": 0.8
-    },
-    {
-      "type": "transverse",
-      "seatsPerRow": 3,
-      "occupiedWidth": 0.8
-    },
-    {
-      "type": "transverse",
-      "seatsPerRow": 2,
-      "occupiedWidth": 0.8
-    },
-    {
-      "type": "transverse",
-      "seatsPerRow": 3,
-      "occupiedWidth": 0.8
-    }
-  ],
-  "options": {
-    "standingAllowed": true,
-    "showStanding": true,
-    "showGangways": false
+    "carTypes": [
+      {
+        "id": "type-1",
+        "name": "Car type 1",
+        "length": 20,
+        "symmetric": false,
+        "mode": "uniform",
+        "heightMode": "minimum",
+        "externalHeight": 3.35,
+        "offsets": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ends": [
+          {
+            "length": 1,
+            "kind": "cab",
+            "aisle": false,
+            "driving": true
+          },
+          {
+            "length": 0,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          }
+        ],
+        "doors": {
+          "mid-0": {
+            "count": 3,
+            "front": 1.5,
+            "rear": 1.5
+          }
+        },
+        "sections": {
+          "mid-0:0:0": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "right"
+          },
+          "mid-0:0:1": {
+            "type": "transverse",
+            "seatsPerRow": 3,
+            "occupiedWidth": 0.8,
+            "direction": "right"
+          },
+          "mid-0:1:0": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "right"
+          },
+          "mid-0:1:1": {
+            "type": "transverse",
+            "seatsPerRow": 3,
+            "occupiedWidth": 0.8,
+            "direction": "right"
+          },
+          "mid-0:2:0": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "right"
+          },
+          "mid-0:2:1": {
+            "type": "transverse",
+            "seatsPerRow": 3,
+            "occupiedWidth": 0.8,
+            "direction": "right"
+          },
+          "mid-0:3:0": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "right"
+          },
+          "mid-0:3:1": {
+            "type": "transverse",
+            "seatsPerRow": 3,
+            "occupiedWidth": 0.8,
+            "direction": "right"
+          }
+        }
+      }
+    ],
+    "cars": [
+      {
+        "id": "car-1",
+        "typeId": "type-1",
+        "reversed": false
+      }
+    ],
+    "defaultTypeId": "type-1"
   }
 }

@@ -1,423 +1,430 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import React from 'react';
-import {App} from '../src/app.jsx';
-import {Configuration, SectionEditor} from '../src/components/configuration.jsx';
-import {CycleSelect, Hint, Panel} from '../src/components/controls.jsx';
-import {AppHeader, Assumptions, CarLayout, Statistics} from '../src/components/layout-summary.jsx';
-import {PresetsPanel} from '../src/components/presets-panel.jsx';
-import {Input, Slider} from '../prototype-ui/src/index.js';
+import test from "node:test";
+import assert from "node:assert/strict";
+import React from "react";
+import { App } from "../src/app.jsx";
+import { useDesigner } from "../src/hooks/use-designer.ts";
+import { usePresets } from "../src/hooks/use-presets.ts";
+import { useTheme } from "../src/hooks/use-theme.ts";
+import { Field, Panel, Toggle } from "../src/components/controls.jsx";
+import { Input, Slider } from "../prototype-ui/src/index.js";
+import {
+  CarsTab,
+  CarStatistics,
+  ConfigPanel,
+  GlobalField,
+  PhysicalTab,
+  SectionEditor,
+  SetNavigator,
+  SetsTab,
+  StatsSidebar,
+} from "../src/components/train-editor.jsx";
+import { TrainBlueprint, FrontView } from "../src/components/train-blueprint.jsx";
+import { DropdownSelect } from "../src/components/dropdown.jsx";
+import { DECK_MODES, DESIGN_PARAMETERS, GEOMETRY } from "../src/design-config.ts";
+import { calculateCar, initialDesign, normalizeDesign, doorSectionBounds } from "../src/train-model.ts";
 const internals = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
-// Expand the app's stateless containers while retaining Field/NumberEntry and
-// bundled UI boundaries for their dedicated interaction checks below.
-const containers = new Set([Configuration, SectionEditor, CycleSelect, Hint, Panel, AppHeader, Assumptions, CarLayout, Statistics, PresetsPanel]);
-const all = n => !n || typeof n !== 'object' ? [] : Array.isArray(n) ? n.flatMap(all)
-  : [n, ...all(containers.has(n.type) ? n.type(n.props) : n.props?.children)];
-function appHarness() {
-  const states = [], deps = [], cleanups = []; let cursor = 0, effects = [];
-  const dispatcher = {useState(initial) {
-    const i = cursor++;
-    if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial;
-    return [states[i], value => {states[i] = typeof value === 'function' ? value(states[i]) : value;}];
-  }, useEffect(effect, nextDeps) {
-    const i = cursor++;
-    if (!deps[i] || nextDeps.some((value, j) => !Object.is(value, deps[i][j]))) {
-      effects.push(() => {cleanups[i]?.(); cleanups[i] = effect();});
-    }
-    deps[i] = nextDeps;
-  }};
-  const render = () => {
-    cursor = 0; effects = [];
-    const before = internals.ReactCurrentDispatcher.current;
-    internals.ReactCurrentDispatcher.current = dispatcher;
-    try {
-      const tree = all(App());
-      effects.forEach(effect => effect());
-      return tree;
-    } finally {internals.ReactCurrentDispatcher.current = before;}
-  };
-  const find = predicate => {const node = render().find(predicate); assert.ok(node, 'Expected element exists'); return node;};
-  return {
-    find, render,
-    dispose: () => cleanups.forEach(cleanup => cleanup?.()),
-    plan: () => find(n => n.type?.name === 'Blueprint'),
-    button: label => find(n => n.props?.children === label && typeof n.props?.onClick === 'function'),
-    field: name => find(n => n.props?.name === name),
-    select: value => find(n => n.props?.id === 'seating-type').props.onValueChange(value),
-  };
-}
-
-function clickAwayHarness(t) {
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  const listeners = new Set();
-  Object.defineProperty(globalThis, 'document', {configurable: true, value: {
-    addEventListener(type, listener, capture) {
-      assert.equal(type, 'click'); assert.equal(capture, true); listeners.add(listener);
-    },
-    removeEventListener(type, listener, capture) {
-      assert.equal(type, 'click'); assert.equal(capture, true); listeners.delete(listener);
-    },
-  }});
-  const app = appHarness();
-  t.after(() => {
-    app.dispose();
-    if (previous) Object.defineProperty(globalThis, 'document', previous);
-    else delete globalThis.document;
-  });
-  app.render();
-  return {...app, listeners, click(region = null) {
-    const target = {closest(selector) {
-      assert.equal(selector, '[data-section-selection]');
-      return region?.props?.['data-section-selection'] ? region : null;
-    }};
-    for (const listener of [...listeners]) listener({target});
-  }};
-}
-
-test('clicking outside seating and its editor deselects without changing the layout and cancels copy mode', t => {
-  const app = clickAwayHarness(t);
-  app.select('occupied');
-  app.button('Copy from another section').props.onClick();
-  const before = app.plan().props.layout;
-  app.click();
-  assert.equal(app.plan().props.selected, null);
-  assert.equal(app.plan().props.copyMode, false);
-  assert.deepEqual(app.plan().props.layout, before);
-  assert.ok(app.render().some(n => n.type === 'p' && n.props.children === 'No section selected.'));
-  assert.equal(app.render().some(n => n.props?.id === 'seating-type'), false);
-  assert.equal(app.render().some(n => n.props?.children === 'Copy to all'), false);
-  const plan = app.plan();
-  assert.ok(all(plan.type(plan.props)).filter(n => n.props?.role === 'button').every(n => n.props['aria-pressed'] === false));
-  assert.equal(app.find(n => n.props?.id === 'config-section-toggle').props['aria-label'], 'Collapse Seating section');
-});
-
-test('section editor and seat clicks retain selection, while clicking away allows a fresh keyboard selection', t => {
-  const app = clickAwayHarness(t);
-  const panel = app.find(n => n.type === Panel && n.props['data-section-selection']);
-  app.click(panel);
-  assert.equal(app.plan().props.selected, 0);
-  app.select('transverse'); app.field('seatsPerRow').props.onChange(1);
-  app.button('Copy from another section').props.onClick();
-  app.click(panel);
-  assert.equal(app.plan().props.copyMode, true);
-  let plan = app.plan();
-  const source = all(plan.type(plan.props)).find(n => n.props?.['aria-label']?.startsWith('Section B1,'));
-  app.click(source);
-  source.props.onClick();
-  assert.equal(app.plan().props.selected, 0);
-  assert.equal(app.plan().props.layout.sections[0].config.type, 'longitudinal');
-  app.click();
-  plan = app.plan();
-  const section = all(plan.type(plan.props)).find(n => n.props?.['aria-label']?.startsWith('Section A2,'));
-  section.props.onKeyDown({key: 'Enter', preventDefault() {}});
-  assert.equal(app.plan().props.selected, 2);
-  assert.ok(app.find(n => n.props?.id === 'seating-type'));
-  app.select('occupied');
-  assert.equal(app.plan().props.layout.sections[2].config.type, 'occupied');
-  assert.equal(app.listeners.size, 1);
-  app.dispose();
-  assert.equal(app.listeners.size, 0);
-});
-
-test('global changes preserve an empty selection, and collapsed section panels support deselection and reselection', t => {
-  const app = clickAwayHarness(t);
-  app.find(n => n.props?.id === 'config-section-toggle').props.onClick();
-  app.click();
-  app.field('doorCount').props.onChange(2);
-  app.field('width').props.onChange(3.2);
-  assert.equal(app.plan().props.selected, null);
-  assert.equal(app.find(n => n.props?.id === 'config-section').props.hidden, true);
-  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(true);
-  assert.equal(app.plan().props.selected, null);
-  app.plan().props.onSection(3);
-  assert.equal(app.plan().props.selected, 3);
-  assert.equal(app.find(n => n.props?.id === 'config-section').props.hidden, true);
-  app.find(n => n.props?.id === 'config-section-toggle').props.onClick();
-  assert.equal(app.find(n => n.props?.id === 'config-section').props.hidden, false);
-  app.click();
-  app.button('Reset all').props.onClick();
-  assert.equal(app.plan().props.selected, 0);
-  assert.ok(app.find(n => n.props?.id === 'seating-type'));
-});
-
-test('section selection, editing and source-to-target copy use independent section settings', () => {
-  const app = appHarness();
-  app.select('occupied');
-  assert.equal(app.plan().props.layout.sections[0].config.type, 'occupied');
-  app.plan().props.onSection(1);
-  assert.equal(app.plan().props.selected, 1);
-  assert.equal(app.plan().props.layout.sections[1].config.type, 'longitudinal');
-  app.button('Copy from another section').props.onClick();
-  assert.equal(app.plan().props.copyMode, true);
-  app.plan().props.onSection(0);
-  const p = app.plan().props;
-  assert.equal(p.selected, 1); assert.equal(p.copyMode, false);
-  assert.equal(p.layout.sections[1].config.type, 'occupied');
-  assert.equal(p.layout.sections[2].config.type, 'longitudinal');
-});
-
-test('construction-style selectors cycle arrangements and On/Off toggles remain functional', () => {
-  const app = appHarness();
-  app.find(n => n.props?.['aria-label'] === 'Next seating arrangement').props.onClick();
-  assert.equal(app.plan().props.layout.sections[0].config.type, 'transverse');
-  app.find(n => n.props?.['aria-label'] === 'Previous seating arrangement').props.onClick();
-  assert.equal(app.plan().props.layout.sections[0].config.type, 'longitudinal');
-  app.select('empty');
-  app.find(n => n.props?.['aria-label'] === 'Previous seating arrangement').props.onClick();
-  assert.equal(app.plan().props.layout.sections[0].config.type, 'box');
-  const toggle = () => {
-    const row = app.find(n => n.props?.id === 'standing-allowed');
-    return all(row.type(row.props));
-  };
-  assert.equal(toggle().find(n => n.props?.id === 'standing-allowed').props.children, 'On');
-  toggle().find(n => n.props?.id === 'standing-allowed').props.onClick();
-  assert.equal(app.plan().props.layout.standingPassengers, 0);
-  assert.equal(toggle().find(n => n.props?.id === 'standing-allowed').props.children, 'Off');
-  toggle().find(n => n.props?.['aria-label'] === 'Next allow standing').props.onClick();
-  assert.ok(app.plan().props.layout.standingPassengers > 0);
-});
-
-test('configuration help uses tooltips, and Reset all is the only remaining reset action', () => {
-  const app = appHarness();
-  const nodes = app.render().flatMap(n => ['Field', 'Toggle'].includes(n.type?.name) ? all(n.type(n.props)) : [n]);
-  assert.deepEqual(nodes.filter(n => typeof n.props?.children === 'string' && /^Reset/.test(n.props.children)).map(n => n.props.children), ['Reset all']);
-  assert.equal(nodes.some(n => n.props?.['aria-label']?.startsWith('Reset ')), false);
-  assert.ok(nodes.some(n => n.props?.['aria-label'] === 'About train dimensions'));
-  assert.ok(nodes.some(n => n.props?.['aria-label'] === 'About minimum aisle width'));
-  assert.ok(nodes.some(n => n.props?.className === 'configuration-tooltip' && n.props.children.includes('External dimensions')));
-  assert.equal(nodes.some(n => n.props?.className === 'range-labels'), false);
-  for (const field of app.render().filter(n => n.type?.name === 'Field')) {
-    assert.equal(all(field.type(field.props)).some(n => n.type === 'p' && n.props.className === 'help'), false);
-  }
-});
-test('copy cancellation and clicking the destination keep its configuration intact', () => {
-  const app = appHarness(); app.button('Copy from another section').props.onClick();
-  app.plan().props.onSection(0);
-  assert.equal(app.plan().props.copyMode, true);
-  app.button('Cancel copy').props.onClick();
-  assert.equal(app.plan().props.copyMode, false);
-});
-test('door-count reduction keeps selection valid and new sections get defaults', () => {
-  const app = appHarness(); app.plan().props.onSection(7);
-  app.field('doorCount').props.onChange(2);
-  assert.equal(app.plan().props.selected, 5);
-  assert.equal(app.plan().props.layout.sections.length, 6);
-  app.field('doorCount').props.onChange(4);
-  assert.equal(app.plan().props.layout.sections[8].config.type, 'longitudinal');
-});
-test('standing overlay toggles without changing statistics; standing permission changes area', () => {
-  const app = appHarness(); const original = app.plan().props.layout;
-  app.find(n => n.props?.id === 'show-standing').props.onChange(false);
-  assert.equal(app.plan().props.showStanding, false);
-  assert.deepEqual(app.plan().props.layout, original);
-  app.find(n => n.props?.id === 'standing-allowed').props.onChange(false);
-  assert.equal(app.plan().props.layout.standingArea, 0);
-  assert.equal(app.plan().props.layout.seats, original.seats);
-});
-test('reset all restores dimensions, sections, copy mode and toggles', () => {
-  const app = appHarness(); const initial = app.plan().props;
-  app.select('empty'); app.field('length').props.onChange(12);
-  app.find(n => n.props?.id === 'standing-allowed').props.onChange(false);
-  app.button('Copy from another section').props.onClick();
-  app.button('Reset all').props.onClick();
-  assert.deepEqual(app.plan().props.config, initial.config);
-  assert.deepEqual(app.plan().props.layout, initial.layout);
-  assert.equal(app.plan().props.copyMode, false);
-  assert.equal(app.plan().props.showStanding, true);
-});
-test('blueprint exposes keyboard-operable sections and matching standing mask geometry', () => {
-  const app = appHarness(); const plan = app.plan();
-  const nodes = all(plan.type(plan.props));
-  const sections = nodes.filter(n => n.props?.role === 'button');
-  assert.equal(sections.length, 8);
-  assert.ok(sections.every(n => n.props.tabIndex === 0 && typeof n.props['aria-label'] === 'string'));
-  let prevented = false;
-  sections[2].props.onKeyDown({key: ' ', preventDefault: () => {prevented = true;}});
-  assert.equal(prevented, true); assert.equal(app.plan().props.selected, 2);
-  const mask = nodes.find(n => n.type === 'mask');
-  assert.equal(all(mask).filter(n => n.type === 'rect' && n.props.fill === 'black').length, plan.props.layout.sections.flatMap(s => s.occupied).length);
-});
-
-test('blueprint sibling keys stay unique across slider changes', () => {
-  // Duplicate sibling keys make React reuse the wrong SVG nodes and can leave
-  // old sections behind. Check the rendered tree, including mixed SVG lists.
-  function assertUniqueKeys(node) {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) {
-      const keys = node.filter(child => child?.key != null).map(child => child.key);
-      assert.equal(new Set(keys).size, keys.length, `Duplicate SVG sibling keys: ${keys.join(', ')}`);
-      node.forEach(assertUniqueKeys);
-    } else {
-      assertUniqueKeys(node.props?.children);
-    }
-  }
-  const app = appHarness();
-  const changes = [
-    ['length', 22], ['width', 3], ['height', 4],
-    ['doorCount', 4], ['doorOffset', 2], ['doorWidth', 1],
-    ['doorCount', 2], ['doorCount', 6], ['length', 12],
-    ['seatWidth', 0.6], ['seatPitch', 1.2],
-  ];
-  for (const change of [null, ...changes]) {
-    if (change) app.field(change[0]).props.onChange(change[1]);
-    const plan = app.plan();
-    assertUniqueKeys(plan.type(plan.props));
-  }
-});
-
-test('opposite sections have independent controls and copy behaviour', () => {
-  const app = appHarness();
-  app.select('transverse'); app.field('seatsPerRow').props.onChange(1);
-  app.plan().props.onSection(1); // B1, across from A1.
-  assert.equal(app.plan().props.layout.sections[1].label, 'B1');
-  app.select('box'); app.field('seatsPerRow').props.onChange(2);
-  let layout = app.plan().props.layout;
-  assert.equal(layout.sections[0].config.type, 'transverse');
-  assert.equal(layout.sections[0].config.seatsPerRow, 1);
-  assert.equal(layout.sections[1].config.type, 'box');
-  assert.equal(layout.sections[1].config.seatsPerRow, 2);
-  app.button('Copy from another section').props.onClick();
-  app.plan().props.onSection(0);
-  assert.deepEqual(app.plan().props.layout.sections[1].config, app.plan().props.layout.sections[0].config);
-  app.select('longitudinal');
-  assert.equal(app.plan().props.layout.sections[1].config.type, 'longitudinal');
-  assert.equal(app.plan().props.layout.sections[0].config.type, 'transverse');
-});
-
-test('door changes preserve bay and side settings and selected side', () => {
-  const app = appHarness();
-  app.select('empty'); app.plan().props.onSection(1); app.select('occupied');
-  app.field('doorCount').props.onChange(5);
-  assert.equal(app.plan().props.layout.sections[0].config.type, 'empty');
-  assert.equal(app.plan().props.layout.sections[1].config.type, 'occupied');
-  assert.equal(app.plan().props.layout.sections[10].label, 'A6');
-  assert.equal(app.plan().props.layout.sections[10].config.type, 'longitudinal');
-  app.plan().props.onSection(10);
-  app.field('doorCount').props.onChange(2);
-  const p = app.plan().props;
-  assert.equal(p.layout.sections[p.selected].label, 'A3');
-});
-
-test('blueprint draws separate side targets and occupied shapes that leave the aisle clear', () => {
-  const app = appHarness();
-  app.select('occupied');
-  const plan = app.plan(), nodes = all(plan.type(plan.props));
-  const targets = nodes.filter(n => n.props?.role === 'button');
-  const a = targets[0], b = targets[1];
-  assert.match(a.props['aria-label'], /Section A1/);
-  assert.match(b.props['aria-label'], /Section B1/);
-  const rectA = all(a).find(n => n.props?.className === 'section-hit').props;
-  const rectB = all(b).find(n => n.props?.className === 'section-hit').props;
-  assert.equal(rectA.y + rectA.height, rectB.y);
-  const occupied = all(a).find(n => n.type === 'rect' && n.props.fill === '#cbd5df').props;
-  assert.ok(occupied.y + occupied.height < rectB.y);
-  b.props.onKeyDown({key: 'Enter', preventDefault() {}});
-  assert.equal(app.plan().props.selected, 1);
-});
-
-test('copy actions adapt seat counts to each destination without changing the selected source', () => {
-  const app = appHarness();
-  app.field('width').props.onChange(3.2);
-  app.plan().props.onSection(3); // Wider B2 is the source.
-  app.select('transverse'); app.field('seatsPerRow').props.onChange(3);
-  app.button('Copy to other side').props.onClick();
-  let p = app.plan().props;
-  assert.equal(p.selected, 3);
-  assert.equal(p.layout.sections[2].config.type, 'transverse');
-  assert.equal(p.layout.sections[2].config.seatsPerRow, 2);
-  assert.equal(p.layout.sections[3].config.seatsPerRow, 3);
-  assert.equal(p.layout.sections[0].config.type, 'longitudinal');
-  app.button('Copy from another section').props.onClick();
-  app.button('Copy to all').props.onClick();
-  p = app.plan().props;
-  assert.equal(p.copyMode, false); assert.equal(p.selected, 3);
-  for (const s of p.layout.sections) {
-    assert.equal(s.config.type, 'transverse');
-    assert.ok(s.config.seatsPerRow >= 2 && s.config.seatsPerRow <= 3);
-  }
-  app.plan().props.onSection(0); app.select('empty');
-  assert.equal(app.plan().props.layout.sections[3].config.type, 'transverse');
-});
-
-
-test('one global aisle control updates every bay and supports reset', () => {
-  const app = appHarness();
-  app.field('width').props.onChange(3.2);
-  app.plan().props.onSection(2); app.select('transverse'); app.field('seatsPerRow').props.onChange(2);
-  app.plan().props.onSection(3); app.select('transverse');
-  assert.equal(app.field('seatsPerRow').props.max, 3);
-  app.field('seatsPerRow').props.onChange(3);
-  let p = app.plan().props;
-  assert.ok(p.layout.bays[1].offset < 0);
-  assert.equal(app.render().filter(n => n.props?.name === 'aisleWidth').length, 1);
-  app.field('aisleWidth').props.onChange(1.2);
-  p = app.plan().props;
-  assert.equal(p.layout.bays[1].minimumWidth, 1.2);
-  assert.equal(p.layout.sections[3].config.seatsPerRow, 3);
-  assert.equal(p.layout.sections[2].config.seatsPerRow, 1);
-  assert.ok(p.layout.bays.every(b => b.minimumWidth === 1.2));
-  assert.equal(p.config.aisleWidth, 1.2);
-  app.plan().props.onSection(2);
-  assert.equal(app.field('aisleWidth').props.value, 1.2);
-  app.field('aisleWidth').props.onChange(0.6);
-  assert.equal(app.plan().props.layout.bays[1].minimumWidth, 0.6);
-  app.button('Reset all').props.onClick();
-  assert.ok(app.plan().props.layout.bays.every(b => b.minimumWidth === 0.6));
-});
-
-test('automatic boundaries follow each bay without rendering aisle guides or a manual offset control', () => {
-  const app = appHarness();
-  app.field('width').props.onChange(3.2);
-  app.plan().props.onSection(2); app.select('transverse'); app.field('seatsPerRow').props.onChange(2);
-  app.plan().props.onSection(3); app.select('transverse'); app.field('seatsPerRow').props.onChange(3);
-  const plan = app.plan(), nodes = all(plan.type(plan.props));
-  const rects = nodes.filter(n => n.props?.className === 'section-hit');
-  assert.equal(rects[2].props.y + rects[2].props.height, plan.props.layout.bays[1].center);
-  assert.equal(rects[3].props.y, plan.props.layout.bays[1].center);
-  assert.notEqual(rects[3].props.y, rects[1].props.y);
-  assert.equal(nodes.filter(n => n.props?.className === 'aisle-guide').length, 0);
-  assert.equal(app.render().filter(n => n.props?.name === 'aisleOffset').length, 0);
-});
-
-test('copying seating and resizing preserve the global aisle width', () => {
-  const app = appHarness();
-  app.plan().props.onSection(2); app.field('aisleWidth').props.onChange(0.9);
-  app.plan().props.onSection(0); app.select('empty'); app.button('Copy to all').props.onClick();
-  assert.equal(app.plan().props.layout.bays[1].minimumWidth, 0.9);
-  assert.equal(app.plan().props.layout.bays[0].minimumWidth, 0.9);
-  app.field('doorCount').props.onChange(5);
-  assert.equal(app.plan().props.layout.bays[1].minimumWidth, 0.9);
-  assert.equal(app.plan().props.layout.bays[5].minimumWidth, 0.9);
-  app.field('doorCount').props.onChange(2);
-  assert.equal(app.plan().props.layout.bays[1].minimumWidth, 0.9);
-});
-
-test('global aisle slider clamps when car or seat widths change', () => {
-  const app = appHarness();
-  app.field('aisleWidth').props.onChange(1.2);
-  app.field('width').props.onChange(2.2);
-  app.field('seatWidth').props.onChange(0.6);
-  const p = app.plan().props;
-  assert.equal(p.config.aisleWidth, 0.8);
-  assert.equal(app.field('aisleWidth').props.max, 0.8);
-  assert.ok(p.layout.bays.every(b => b.minimumWidth === 0.8));
-});
-
-// Exercise the numeric editor with persistent hooks, including prop changes
-// from sliders or dependent limits. No DOM layout is simulated here.
-function numberHarness(field) {
-  const component = all(field.type(field.props)).find(n => n.type?.name === 'NumberEntry');
-  assert.ok(component);
-  let props = {...component.props}, cursor = 0, changed = false, effects = [], rendered;
-  const states = [], deps = [];
+const all = (n) =>
+  !n || typeof n !== "object" ? [] : Array.isArray(n) ? n.flatMap(all) : [n, ...all(n.props?.children)];
+function harness(component) {
+  const states = [],
+    deps = [],
+    cleanups = [];
+  let cursor = 0,
+    effects = [],
+    changed = false;
   const dispatcher = {
     useState(initial) {
       const i = cursor++;
-      if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial;
-      return [states[i], value => {
-        const next = typeof value === 'function' ? value(states[i]) : value;
-        changed ||= !Object.is(states[i], next); states[i] = next;
-      }];
+      if (!(i in states)) states[i] = typeof initial === "function" ? initial() : initial;
+      return [
+        states[i],
+        (value) => {
+          const next = typeof value === "function" ? value(states[i]) : value;
+          changed ||= next !== states[i];
+          states[i] = next;
+        },
+      ];
+    },
+    useRef(initial) {
+      const i = cursor++;
+      return states[i] ?? (states[i] = { current: initial });
+    },
+    useId() {
+      const i = cursor++;
+      return "test-id-" + i;
+    },
+    useEffect(effect, nextDeps) {
+      const i = cursor++;
+      if (!deps[i] || nextDeps.some((v, j) => !Object.is(v, deps[i][j])))
+        effects.push(() => {
+          cleanups[i]?.();
+          cleanups[i] = effect();
+        });
+      deps[i] = nextDeps;
+    },
+  };
+  dispatcher.useLayoutEffect = dispatcher.useEffect;
+  return {
+    render() {
+      const previous = internals.ReactCurrentDispatcher.current;
+      internals.ReactCurrentDispatcher.current = dispatcher;
+      try {
+        let result;
+        do {
+          changed = false;
+          cursor = 0;
+          effects = [];
+          result = component();
+          effects.forEach((e) => e());
+        } while (changed);
+        return result;
+      } finally {
+        internals.ReactCurrentDispatcher.current = previous;
+      }
+    },
+    dispose() {
+      cleanups.forEach((c) => c?.());
+    },
+  };
+}
+function designerHarness() {
+  const h = harness(useDesigner);
+  return { ...h, get: () => h.render() };
+}
+test("shared type edits update all occurrences, while reversing changes only an instance", () => {
+  const h = designerHarness();
+  h.get().addInstance(1);
+  assert.equal(h.get().design.cars.length, 2);
+  h.get().updateType({ length: 24 });
+  assert.equal(h.get().stats.length, 48);
+  h.get().changeInstance({ reversed: true });
+  assert.equal(h.get().design.cars[1].reversed, true);
+  assert.equal(h.get().design.cars[0].reversed, false);
+  h.get().addType(true);
+  const d = h.get();
+  assert.equal(d.design.carTypes.length, 2);
+  assert.match(d.type.name, /copy/);
+  assert.equal(d.design.cars.length, 2);
+});
+test("type assignment, default, deletion and reorder maintain references and one required car", () => {
+  const h = designerHarness();
+  h.get().addType();
+  const second = h.get().type.id;
+  h.get().setDefaultType();
+  h.get().addInstance(1);
+  assert.equal(h.get().design.cars[1].typeId, second);
+  h.get().moveInstance(1, 0);
+  assert.equal(h.get().design.cars[0].typeId, second);
+  h.get().deleteType();
+  assert.equal(h.get().design.carTypes.length, 2);
+  h.get().selectInstance(h.get().design.cars[0].id);
+  h.get().deleteInstance();
+  assert.equal(h.get().design.cars.length, 1);
+  h.get().deleteInstance();
+  assert.equal(h.get().design.cars.length, 1);
+  h.get().selectType("type-1");
+  h.get().deleteType();
+  assert.equal(h.get().design.carTypes.length, 2);
+  h.get().selectInstance(h.get().design.cars[0].id);
+  h.get().changeInstance({ typeId: second });
+  h.get().selectType("type-1");
+  h.get().deleteType();
+  assert.equal(h.get().design.carTypes.length, 1);
+});
+test("instance deselection retains a type and permits independent type selection without changing the set", () => {
+  const h = designerHarness();
+  h.get().addType();
+  const second = h.get().typeId;
+  const page = harness(() => SetsTab({ designer: h.get(), onEditType() {} }));
+  const typeButton = (id) => {
+    const row = all(page.render()).find((n) => n.key === id && n.props?.className?.startsWith("type-row"));
+    return all(row).find((n) => n.props?.["aria-pressed"] !== undefined);
+  };
+  const cars = structuredClone(h.get().design.cars);
+  assert.equal(h.get().instanceId, null);
+  assert.equal(typeButton(second).props["aria-pressed"], true);
+  assert.ok(all(page.render()).some((n) => n.props?.children?.startsWith?.("No car instance selected")));
+  for (const label of ["Move left", "Move right", "Reverse car", "Delete car"])
+    assert.equal(all(page.render()).find((n) => n.props?.children === label).props.disabled, true);
+  h.get().changeInstance({ typeId: second });
+  h.get().deleteInstance();
+  assert.deepEqual(h.get().design.cars, cars);
+  typeButton("type-1").props.onClick();
+  assert.equal(h.get().typeId, "type-1");
+  assert.equal(h.get().instanceId, null);
+  assert.deepEqual(h.get().design.cars, cars);
+  h.get().selectInstance(cars[0].id);
+  typeButton(second).props.onClick();
+  assert.equal(h.get().design.cars[0].typeId, second);
+  assert.equal(h.get().instanceId, cars[0].id);
+  h.get().deselectInstance();
+  assert.equal(h.get().instanceId, null);
+  assert.equal(h.get().typeId, second);
+  assert.equal(typeButton(second).props["aria-pressed"], true);
+  h.get().updateType({ name: "Independent type" });
+  assert.equal(h.get().type.name, "Independent type");
+});
+test("seating selection, source copy and click-away preserve configurations", () => {
+  const h = designerHarness();
+  const keys = h.get().layout.sections.map((s) => s.key);
+  h.get().pickSection(keys[0]);
+  h.get().updateSection({ type: "occupied", occupiedWidth: 0.75 });
+  h.get().pickSection(keys[1]);
+  h.get().toggleCopyMode();
+  h.get().pickSection(keys[0]);
+  assert.equal(h.get().section.config.type, "occupied");
+  assert.equal(h.get().section.config.occupiedWidth, 0.75);
+  h.get().deselectSection();
+  assert.equal(h.get().selected, null);
+  assert.equal(h.get().copyMode, false);
+  assert.equal(h.get().layout.sections[1].config.type, "occupied");
+  h.get().pickEnd(1);
+  h.get().updateEnd(1, { kind: "cab", driving: true });
+  assert.ok(h.get().type.ends.every((e) => e.driving && e.kind === "cab"));
+});
+test("copying a type preserves destination identity and instances", () => {
+  const h = designerHarness();
+  h.get().updateType({ length: 25 });
+  h.get().addType();
+  const id = h.get().type.id;
+  h.get().updateType({ length: 10, name: "Destination" });
+  h.get().copyType("type-1");
+  assert.equal(h.get().type.length, 25);
+  assert.equal(h.get().type.name, "Destination");
+  assert.equal(h.get().type.id, id);
+  assert.equal(h.get().design.cars[0].typeId, "type-1");
+});
+test("copy-from-type field offers only other types and copies into the selected destination", () => {
+  const h = designerHarness();
+  const page = harness(() => CarsTab({ designer: h.get() }));
+  const dropdown = () => all(page.render()).find((n) => n.props?.id === "copy-car-type");
+  assert.equal(dropdown().type, DropdownSelect);
+  assert.deepEqual(dropdown().props.options, []);
+  h.get().updateType({ length: 25, mode: "low" });
+  const source = structuredClone(h.get().type);
+  h.get().addType();
+  const destination = h.get().typeId;
+  h.get().updateType({ length: 15, name: "Destination", mode: "uniform" });
+  assert.deepEqual(dropdown().props.options, [{ value: source.id, label: source.name }]);
+  const cars = structuredClone(h.get().design.cars);
+  h.get().pickSection(h.get().layout.sections[0].key);
+  dropdown().props.onValueChange(source.id);
+  assert.deepEqual(h.get().type, { ...source, id: destination, name: "Destination" });
+  assert.equal(h.get().selected, null);
+  assert.deepEqual(h.get().design.cars, cars);
+  assert.equal(dropdown().props.value, "");
+});
+test("Cars UI exposes all six modes, zero-door count inputs and no-selection placeholder", () => {
+  const d = designerHarness().get(),
+    h = harness(() => CarsTab({ designer: d })),
+    tree = all(h.render());
+  assert.equal(tree.filter((n) => n.props?.["aria-pressed"] !== undefined).length, 6);
+  for (const label of Object.values(DECK_MODES)) assert.ok(tree.some((n) => n.props?.children === label));
+  const editor = all(SectionEditor({ designer: d }));
+  assert.ok(
+    editor.some(
+      (n) => typeof n.props?.children === "string" && n.props.children.startsWith("No section selected"),
+    ),
+  );
+  assert.ok(tree.some((n) => n.props?.name === "doorCount"));
+});
+test("deck and end sections have unique accessible targets and per-render pattern IDs", () => {
+  const d = designerHarness().get(),
+    h = harness(() =>
+      TrainBlueprint({
+        globals: d.design.globals,
+        layout: d.layout,
+        selected: null,
+        onSection: d.pickSection,
+        onEnd: d.pickEnd,
+      }),
+    );
+  let tree = all(h.render());
+  const ids = tree.filter((n) => n.props?.id).map((n) => n.props.id);
+  assert.equal(new Set(ids).size, ids.length);
+  const targets = tree.filter((n) => n.props?.role === "button");
+  assert.equal(targets.length, d.layout.sections.length + 2);
+  assert.ok(targets.every((n) => n.props.tabIndex === 0 && n.props["data-section-selection"]));
+  targets[0].props.onKeyDown({ key: "Enter", preventDefault() {} });
+});
+test("App tabs switch panels and remove super-compact and sliders", (t) => {
+  const previous = globalThis.document,
+    listeners = new Set();
+  globalThis.document = {
+    addEventListener(_type, fn) {
+      listeners.add(fn);
+    },
+    removeEventListener(_type, fn) {
+      listeners.delete(fn);
+    },
+  };
+  const h = harness(App);
+  t.after(() => {
+    h.dispose();
+    if (previous) globalThis.document = previous;
+    else delete globalThis.document;
+  });
+  const find = (predicate) => all(h.render()).find(predicate);
+  assert.ok(find((n) => n.type === PhysicalTab));
+  assert.equal(find((n) => n.props?.role === "tab" && n.props["aria-selected"]).props.variant, "default");
+  assert.equal(
+    find((n) => n.props?.id === "super-compact"),
+    undefined,
+  );
+  const errors = find((n) => n.props?.role === "tab" && n.props.children === "Errors");
+  assert.equal(errors.props.disabled, true);
+  find((n) => n.props?.role === "tab" && n.props.children === "Sets").props.onClick();
+  assert.ok(find((n) => n.type === SetsTab));
+  const setDesigner = () => find((n) => n.type === SetsTab).props.designer;
+  const instanceId = setDesigner().instanceId;
+  const typeId = setDesigner().typeId;
+  for (const listener of listeners)
+    listener({ target: { closest: (selector) => (selector === "[data-instance-selection]" ? {} : null) } });
+  assert.equal(setDesigner().instanceId, instanceId);
+  for (const listener of listeners) listener({ target: { closest: () => null } });
+  assert.equal(setDesigner().instanceId, null);
+  assert.equal(setDesigner().typeId, typeId);
+  find((n) => n.props?.role === "tab" && n.props.children === "Physical").props.onClick();
+  assert.ok(find((n) => n.type === PhysicalTab));
+  const designer = find((n) => n.type === PhysicalTab).props.designer;
+  designer.pickSection(designer.layout.sections[0].key);
+  for (const listener of listeners) listener({ target: { closest: () => null } });
+  assert.equal(find((n) => n.type === PhysicalTab).props.designer.selected, null);
+  assert.equal(listeners.size, 1);
+});
+test("configuration panels collapse independently and global fields are numeric-only by default", () => {
+  const h = harness(() => ConfigPanel({ id: "sample", title: "Sample", children: "Content" }));
+  assert.equal(h.render().props.collapse.expanded, true);
+  h.render().props.collapse.onToggle();
+  assert.equal(h.render().props.collapse.expanded, false);
+  const d = designerHarness().get(),
+    field = GlobalField({ designer: d, name: "width" });
+  assert.equal(
+    all(Field(field.props)).some((n) => n.type === Slider),
+    false,
+  );
+});
+test("theme preference survives remounts, restores host styles and is ignored when embedded", (t) => {
+  const keys = ["document", "localStorage", "matchMedia"];
+  const previous = keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  t.after(() => {
+    for (const [k, value] of previous) {
+      if (value) Object.defineProperty(globalThis, k, value);
+      else delete globalThis[k];
+    }
+  });
+  const classes = new Set(["host-class"]),
+    attributes = new Map(),
+    saved = new Map();
+  const root = {
+    classList: {
+      contains: (name) => classes.has(name),
+      toggle(name, on) {
+        if (on) classes.add(name);
+        else classes.delete(name);
+      },
+    },
+    getAttribute: (name) => attributes.get(name) ?? null,
+    setAttribute: (name, value) => attributes.set(name, value),
+    removeAttribute: (name) => attributes.delete(name),
+  };
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { documentElement: root } });
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
+  });
+  Object.defineProperty(globalThis, "matchMedia", { configurable: true, value: () => ({ matches: false }) });
+  const h = harness(() => useTheme(true));
+  assert.equal(h.render().darkMode, false);
+  h.render().toggleTheme();
+  assert.equal(h.render().darkMode, true);
+  assert.equal(classes.has("dark"), true);
+  assert.equal(attributes.get("data-trainmaker-theme"), "dark");
+  assert.equal(saved.get("train-designer-theme"), "dark");
+  h.dispose();
+  assert.deepEqual([...classes], ["host-class"]);
+  assert.equal(attributes.has("data-trainmaker-theme"), false);
+  const restored = harness(() => useTheme(true));
+  assert.equal(restored.render().darkMode, true);
+  restored.dispose();
+  classes.add("dark");
+  attributes.set("data-trainmaker-theme", "host");
+  saved.set("train-designer-theme", "light");
+  const embedded = harness(() => useTheme(false));
+  embedded.render();
+  embedded.dispose();
+  assert.equal(classes.has("dark"), true);
+  assert.equal(attributes.get("data-trainmaker-theme"), "host");
+  assert.equal(saved.get("train-designer-theme"), "light");
+  classes.delete("dark");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw Error("Unavailable");
+    },
+  });
+  Object.defineProperty(globalThis, "matchMedia", { configurable: true, value: () => ({ matches: true }) });
+  const unavailable = harness(() => useTheme(true));
+  assert.equal(unavailable.render().darkMode, true);
+  unavailable.render().toggleTheme();
+  assert.equal(unavailable.render().darkMode, false);
+  unavailable.dispose();
+});
+test("preset hook saves and reloads full designs, session storage errors remain usable", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw Error("Unavailable");
+    },
+  });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+  });
+  const d = designerHarness();
+  let loaded;
+  const h = harness(() =>
+    usePresets({
+      design: d.get().design,
+      onLoad: (p) => {
+        loaded = p;
+        d.get().applyPreset(p);
+      },
+    }),
+  );
+  h.render().savePreset();
+  assert.equal(h.render().presets.length, 1);
+  assert.match(h.render().presetStatus, /session/);
+  d.get().updateType({ length: 24 });
+  h.render().loadPreset();
+  assert.equal(loaded.version, 2);
+  assert.equal(d.get().type.length, 20);
+  h.render().deleteAll();
+  assert.equal(h.render().presets.length, 0);
+});
+function numberHarness(field) {
+  const component = all(field.type(field.props)).find((n) => n.type?.name === "NumberEntry");
+  assert.ok(component);
+  let props = { ...component.props },
+    cursor = 0,
+    changed = false,
+    effects = [],
+    rendered;
+  const states = [],
+    deps = [];
+  const dispatcher = {
+    useState(initial) {
+      const i = cursor++;
+      if (!(i in states)) states[i] = typeof initial === "function" ? initial() : initial;
+      return [
+        states[i],
+        (value) => {
+          const next = typeof value === "function" ? value(states[i]) : value;
+          changed ||= !Object.is(states[i], next);
+          states[i] = next;
+        },
+      ];
     },
     useEffect(effect, nextDeps) {
       const i = cursor++;
@@ -426,512 +433,500 @@ function numberHarness(field) {
     },
   };
   function render(patch = {}) {
-    props = {...props, ...patch}; let result;
+    props = { ...props, ...patch };
+    let result;
     const before = internals.ReactCurrentDispatcher.current;
     internals.ReactCurrentDispatcher.current = dispatcher;
     try {
       do {
-        changed = false; cursor = 0; effects = [];
+        changed = false;
+        cursor = 0;
+        effects = [];
         result = component.type(props);
-        effects.forEach(effect => effect());
+        effects.forEach((effect) => effect());
       } while (changed);
-    } finally {internals.ReactCurrentDispatcher.current = before;}
+    } finally {
+      internals.ReactCurrentDispatcher.current = before;
+    }
     rendered = all(result);
-    return rendered.find(n => n.type === Input).props;
+    return rendered.find((n) => n.type === Input).props;
   }
   return {
     render,
-    button: direction => {
+    button: (direction) => {
       render();
-      return rendered.find(n => n.props?.['aria-label']?.startsWith(direction > 0 ? 'Increase ' : 'Decrease ')).props;
+      return rendered.find((n) =>
+        n.props?.["aria-label"]?.startsWith(direction > 0 ? "Increase " : "Decrease "),
+      ).props;
     },
     step: (direction, modifiers = {}) => {
       render();
-      rendered.find(n => n.props?.['aria-label']?.startsWith(direction > 0 ? 'Increase ' : 'Decrease ')).props.onClick(modifiers);
+      rendered
+        .find((n) => n.props?.["aria-label"]?.startsWith(direction > 0 ? "Increase " : "Decrease "))
+        .props.onClick(modifiers);
       return render();
     },
-    type: value => {render().onInput({currentTarget: {value}}); return render();},
-    blur: () => {const p = render(); p.onBlur({currentTarget: {value: p.value}}); return render();},
+    type: (value) => {
+      render().onInput({ currentTarget: { value } });
+      return render();
+    },
+    blur: () => {
+      const p = render();
+      p.onBlur({ currentTarget: { value: p.value } });
+      return render();
+    },
   };
 }
 
-test('number steppers and arrow keys apply decimal steps, clamp limits and handle editable drafts', () => {
-  const app = appHarness(), editor = numberHarness(app.field('width'));
-  const sync = () => editor.render({value: app.field('width').props.value});
-  for (let i = 0; i < 4; i++) {sync(); editor.step(1);}
-  assert.equal(app.plan().props.config.width, 3);
-  sync(); editor.step(-1);
-  assert.equal(app.plan().props.config.width, 2.95);
-  sync(); editor.type('3.23'); editor.step(1);
-  assert.equal(app.plan().props.config.width, 3.3);
-  sync(); editor.type(''); editor.step(-1);
-  assert.equal(app.plan().props.config.width, 3.25);
-  app.field('width').props.onChange(3.6); sync();
-  assert.equal(editor.button(1).disabled, true);
-  assert.equal(editor.button(-1).disabled, false);
-  let prevented = false;
-  editor.render().onKeyDown({key: 'ArrowUp', preventDefault() {prevented = true;}});
-  assert.equal(prevented, true);
-  assert.equal(app.plan().props.config.width, 3.6);
-  editor.render().onKeyDown({key: 'ArrowDown', preventDefault() {}});
-  assert.equal(app.plan().props.config.width, 3.55);
-  app.field('width').props.onChange(2.2); sync();
-  assert.equal(editor.button(-1).disabled, true);
-  editor.render().onKeyDown({key: 'ArrowDown', preventDefault() {}});
-  assert.equal(app.plan().props.config.width, 2.2);
-  assert.equal(editor.render().role, 'spinbutton');
-  assert.equal(editor.button(1)['aria-controls'], editor.render().id);
-});
-
-test('Shift uses coarse increments for buttons and numeric keys, with optional fallback to the fine step', () => {
-  const app = appHarness(), editor = numberHarness(app.field('width'));
-  const sync = () => editor.render({value: app.field('width').props.value});
-  editor.step(1, {shiftKey: true});
-  assert.equal(app.plan().props.config.width, 3.05);
-  sync(); editor.step(1);
-  assert.equal(app.plan().props.config.width, 3.1);
-  sync(); editor.render().onKeyDown({key: 'ArrowDown', shiftKey: true, preventDefault() {}});
-  assert.equal(app.plan().props.config.width, 2.85);
-  sync(); editor.type('2.87'); editor.step(1, {shiftKey: true});
-  assert.equal(app.plan().props.config.width, 3.1);
-  sync(); editor.render({coarseStep: undefined});
-  editor.step(1, {shiftKey: true});
-  assert.equal(app.plan().props.config.width, 3.15);
-  sync(); editor.render({disabled: true}); editor.step(-1, {shiftKey: true});
-  assert.equal(app.plan().props.config.width, 3.15);
-  numberHarness(app.field('length')).step(1, {shiftKey: true});
-  assert.equal(app.plan().props.config.length, 21);
-  numberHarness(app.field('doorCount')).step(1, {shiftKey: true});
-  assert.equal(app.plan().props.config.doorCount, 5);
-});
-
-test('coarse steps respect dynamic limits and apply to section fields in super-compact mode', () => {
-  const app = appHarness();
-  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(true);
-  app.field('endLength').props.onChange(1.3);
-  const editor = numberHarness(app.field('endLength'));
-  editor.step(1, {shiftKey: true});
-  assert.equal(app.plan().props.config.endLength, 1.4);
-  app.field('doorOffset').props.onChange(0.5);
-  const field = app.field('endLength');
-  editor.render(all(field.type(field.props)).find(n => n.type?.name === 'NumberEntry').props);
-  assert.equal(editor.button(1).disabled, true);
-  editor.render().onKeyDown({key: 'ArrowUp', shiftKey: true, preventDefault() {}});
-  assert.equal(app.plan().props.config.endLength, 0.4);
-  app.select('occupied');
-  numberHarness(app.field('occupiedWidth')).step(1, {shiftKey: true});
-  assert.equal(app.plan().props.layout.sections[0].config.occupiedWidth, 1.05);
-  assert.equal(app.plan().props.layout.sections[1].config.occupiedWidth, 0.8);
-});
-
-test('Shift arrow keys use coarse steps on sliders while preserving the regular step', () => {
-  const app = appHarness();
-  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(false);
-  function key(key, shiftKey) {
-    const field = app.field('width');
-    const slider = all(field.type(field.props)).find(n => n.type === Slider);
-    assert.equal(slider.props.step, 0.05);
-    let prevented = false;
-    slider.props.onKeyDown({key, shiftKey, preventDefault() {prevented = true;}});
-    return prevented;
-  }
-  assert.equal(key('ArrowRight', true), true);
-  assert.equal(app.plan().props.config.width, 3.05);
-  assert.equal(key('ArrowLeft', true), true);
-  assert.equal(app.plan().props.config.width, 2.8);
-  assert.equal(key('ArrowRight', false), false);
-  assert.equal(key('Home', true), false);
-  app.field('width').props.onChange(3.6);
-  key('ArrowUp', true);
-  assert.equal(app.plan().props.config.width, 3.6);
-});
-
-test('steppers work for integer and section settings in compact mode and follow dynamic bounds', () => {
-  const app = appHarness();
-  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(true);
-  numberHarness(app.field('doorCount')).step(1);
-  assert.equal(app.plan().props.config.doorCount, 4);
-  assert.equal(app.plan().props.layout.sections.length, 10);
-  app.select('occupied'); numberHarness(app.field('occupiedWidth')).step(1);
-  assert.equal(app.plan().props.layout.sections[0].config.occupiedWidth, 0.85);
-  assert.equal(app.plan().props.layout.sections[1].config.occupiedWidth, 0.8);
-  app.select('transverse');
-  app.field('width').props.onChange(2.2);
-  app.field('seatWidth').props.onChange(0.6);
-  const editor = numberHarness(app.field('seatsPerRow'));
-  assert.equal(editor.render().disabled, true);
-  assert.equal(editor.button(1).disabled, true);
-  assert.equal(editor.button(-1).disabled, true);
-  app.field('width').props.onChange(3.6);
-  const field = app.field('seatsPerRow');
-  // A newly enabled field receives the updated limit and applied value.
-  const entry = all(field.type(field.props)).find(n => n.type?.name === 'NumberEntry');
-  editor.render(entry.props);
-  assert.equal(editor.button(1).disabled, false);
-  editor.step(1);
-  assert.equal(app.plan().props.layout.sections[0].config.seatsPerRow, 2);
-});
-
-test('typed values allow intermediate drafts and apply using the same range and step as sliders', () => {
-  const app = appHarness();
-  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(false);
-  const editor = numberHarness(app.field('length'));
-  editor.type(''); assert.equal(app.plan().props.config.length, 20);
-  editor.type('21.27'); assert.equal(app.plan().props.config.length, 20);
-  editor.blur(); assert.equal(app.plan().props.config.length, 21.3);
-  const field = app.field('length');
-  const slider = all(field.type(field.props)).find(n => n.props?.id === 'length');
-  assert.equal(slider.props.value[0], 21.3);
-  for (const key of ['min', 'max', 'step']) assert.equal(editor.render()[key], slider.props[key]);
-  editor.type('999'); editor.blur(); assert.equal(app.plan().props.config.length, 30);
-  editor.type('-10'); editor.blur(); assert.equal(app.plan().props.config.length, 12);
-});
-
-test('blank and invalid typed entries revert; Escape cancels a draft and Enter commits directly', () => {
-  const app = appHarness(); const editor = numberHarness(app.field('width'));
-  for (const value of ['', 'NaN', 'Infinity', 'invalid']) {
-    editor.type(value); assert.equal(editor.blur().value, '2.8');
-    assert.equal(app.plan().props.config.width, 2.8);
-  }
-  editor.type('3.23');
-  editor.render().onKeyDown({key: 'Escape', preventDefault() {}});
-  assert.equal(editor.render().value, '2.8');
-  editor.blur(); assert.equal(app.plan().props.config.width, 2.8);
-  editor.type('3.23'); let prevented = false;
-  editor.render().onKeyDown({key: 'Enter', preventDefault() {prevented = true;}, currentTarget: {value: editor.render().value}});
-  assert.ok(prevented);
-  assert.equal(app.plan().props.config.width, 3.25);
-});
-
-test('number inputs follow slider updates, resets and changing dependent limits', () => {
-  const app = appHarness(); const editor = numberHarness(app.field('aisleWidth'));
-  editor.type('1.1');
-  app.field('aisleWidth').props.onChange(0.9);
-  assert.equal(editor.render({value: app.field('aisleWidth').props.value}).value, '0.9');
-  app.field('width').props.onChange(2.2); app.field('seatWidth').props.onChange(0.6);
-  const field = app.field('aisleWidth');
-  assert.equal(editor.render({value: field.props.value, max: field.props.max}).value, '0.8');
-  editor.type('1.2'); assert.equal(editor.blur().value, '0.8');
-  app.button('Reset all').props.onClick();
-  assert.equal(editor.render({value: app.field('aisleWidth').props.value, max: app.field('aisleWidth').props.max}).value, '0.6');
-});
-
-test('typed seat counts are integers, stay within layout limits and edit only the selected side', () => {
-  const app = appHarness(); app.select('transverse');
-  const editor = numberHarness(app.field('seatsPerRow'));
-  editor.type('1.4'); editor.blur();
-  assert.equal(app.plan().props.layout.sections[0].config.seatsPerRow, 1);
-  assert.equal(app.plan().props.layout.sections[1].config.seatsPerRow, 2);
-  editor.type('9'); editor.blur();
-  assert.equal(app.plan().props.layout.sections[0].config.seatsPerRow, app.field('seatsPerRow').props.max);
-  const beforeKey = app.field('seatsPerRow').key;
-  app.plan().props.onSection(1); app.select('box');
-  assert.notEqual(app.field('seatsPerRow').key, beforeKey); // Discard drafts when selecting a different section.
-});
-
-test('occupied width supports typed edits, copying and independent retained values', () => {
-  const app = appHarness(); app.select('occupied');
-  assert.equal(app.field('occupiedWidth').props.value, 0.8);
-  const before = app.plan().props.layout;
-  const editor = numberHarness(app.field('occupiedWidth'));
-  editor.type('1.1'); editor.blur();
-  let layout = app.plan().props.layout;
-  assert.equal(layout.sections[0].config.occupiedWidth, 1.1);
-  assert.equal(layout.sections[0].occupied[0].height, 1.1);
-  assert.ok(Math.abs(before.standingArea - layout.standingArea - layout.sections[0].length * 0.3) < 1e-7);
-  assert.equal(layout.sections[1].config.type, 'longitudinal');
-  app.field('occupiedWidth').props.onChange(0.7);
-  app.button('Copy to other side').props.onClick();
-  layout = app.plan().props.layout;
-  assert.equal(layout.sections[1].config.type, 'occupied');
-  assert.equal(layout.sections[1].config.occupiedWidth, 0.7);
-  app.button('Copy to all').props.onClick();
-  assert.ok(app.plan().props.layout.sections.every(s => s.config.type === 'occupied' && s.config.occupiedWidth === 0.7));
-  app.field('occupiedWidth').props.onChange(0.8);
-  assert.equal(app.plan().props.layout.sections[0].config.occupiedWidth, 0.8);
-  assert.equal(app.plan().props.layout.sections[1].config.occupiedWidth, 0.7);
-  const oldKey = app.field('occupiedWidth').key;
-  app.plan().props.onSection(1); assert.notEqual(app.field('occupiedWidth').key, oldKey);
-  app.select('longitudinal');
-  assert.equal(app.plan().props.layout.sections[1].config.occupiedWidth, 0.7);
-  app.button('Reset all').props.onClick();
-  assert.ok(app.plan().props.layout.sections.every(s => s.config.occupiedWidth === 0.8));
-});
-
-test('typed occupied width clamps to the opposite layout and updates after resizing', () => {
-  const app = appHarness(); app.select('occupied');
-  const editor = numberHarness(app.field('occupiedWidth'));
-  editor.type('999'); editor.blur();
-  let p = app.plan().props;
-  assert.equal(p.layout.sections[0].config.occupiedWidth, app.field('occupiedWidth').props.max);
-  assert.ok(p.layout.bays[0].width >= p.config.aisleWidth - 1e-7);
-  app.field('width').props.onChange(2.2);
-  p = app.plan().props;
-  assert.ok(p.layout.sections[0].config.occupiedWidth <= app.field('occupiedWidth').props.max);
-  assert.ok(p.layout.bays[0].width >= p.config.aisleWidth - 1e-7);
-});
-
-test('standing density accepts slider and typed values, updates statistics and resets', () => {
-  const app = appHarness(); const initial = app.plan().props.layout;
-  const stat = name => app.find(n => n.props?.['data-testid'] === `stat-${name}`).props.children;
-  assert.equal(stat('standing-passengers'), 114);
-  assert.equal(stat('total-passengers'), 182);
-  app.field('standingDensity').props.onChange(6);
-  assert.equal(stat('standing-passengers'), Math.floor(initial.standingArea * 6));
-  assert.equal(stat('total-passengers'), initial.seats + Math.floor(initial.standingArea * 6));
-  const editor = numberHarness(app.field('standingDensity'));
-  editor.type('5'); editor.blur();
-  assert.equal(app.plan().props.config.standingDensity, 5);
-  assert.equal(stat('standing-passengers'), 142);
-  assert.equal(stat('total-passengers'), 210);
-  assert.deepEqual(app.plan().props.layout.sections, initial.sections);
-  app.find(n => n.props?.id === 'standing-allowed').props.onChange(false);
-  assert.equal(stat('standing-passengers'), 0);
-  assert.equal(stat('total-passengers'), initial.seats);
-  app.field('standingDensity').props.onChange(4);
-  assert.equal(app.plan().props.config.standingDensity, 4);
-  app.field('standingDensity').props.onChange(0);
-  app.button('Reset all').props.onClick();
-  assert.equal(app.plan().props.config.standingDensity, 4);
-  assert.equal(stat('total-passengers'), 182);
-});
-
-function presetStorage(t, unavailable = false) {
-  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  t.after(() => {if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage;});
-  const data = new Map();
-  Object.defineProperty(globalThis, 'localStorage', {configurable: true, value: {
-    getItem: key => data.get(key) ?? null,
-    setItem: (key, value) => {if (unavailable) throw Error('Quota exceeded'); data.set(key, value);},
-  }});
+function numberEditor(initial = 2.8, metadata = DESIGN_PARAMETERS.width) {
+  let value = initial;
+  const field = {
+    type: Field,
+    props: {
+      name: "width",
+      value,
+      parameter: metadata,
+      onChange: (v) => {
+        value = v;
+      },
+    },
+  };
+  const editor = numberHarness(field);
+  return { ...editor, value: () => value, sync: () => editor.render({ value }) };
 }
-
-test('named presets save snapshots, replace the same name, survive refresh and load atomically', t => {
-  presetStorage(t);
-  const app = appHarness();
-  app.find(n => n.props?.id === 'preset-name').props.onChange({target: {value: 'Custom train'}});
-  app.field('doorCount').props.onChange(5);
-  app.plan().props.onSection(11); app.select('occupied'); app.field('occupiedWidth').props.onChange(0.65);
-  app.find(n => n.props?.id === 'standing-allowed').props.onChange(false);
-  const original = app.plan().props.layout;
-  app.button('Save preset').props.onClick();
-  app.button('Reset all').props.onClick();
-  app.plan().props.onSection(2); app.button('Copy from another section').props.onClick();
-  app.button('Load preset').props.onClick();
-  assert.equal(app.plan().props.selected, 0); assert.equal(app.plan().props.copyMode, false);
-  assert.deepEqual(app.plan().props.layout, original);
-  assert.equal(app.find(n => n.props?.id === 'standing-allowed').props.checked, false);
-  app.field('length').props.onChange(24); app.button('Save preset').props.onClick();
-  assert.equal(app.find(n => n.props?.id === 'saved-presets').props.options.length, 1);
-  const refreshed = appHarness();
-  refreshed.find(n => n.props?.id === 'saved-presets').props.onValueChange('Custom train');
-  refreshed.button('Load preset').props.onClick();
-  assert.equal(refreshed.plan().props.config.length, 24);
-  assert.equal(refreshed.plan().props.layout.sections[11].config.occupiedWidth, 0.65);
+test("numeric input drafts, bounds, steppers and Shift retain fine precision", () => {
+  const e = numberEditor();
+  e.step(1, { shiftKey: true });
+  assert.equal(e.value(), 3);
+  e.sync();
+  e.step(-1);
+  assert.equal(e.value(), 2.95);
+  e.sync();
+  e.type("3.23");
+  assert.equal(e.value(), 2.95);
+  e.blur();
+  assert.equal(e.value(), 3.25);
+  e.sync();
+  e.type("");
+  assert.equal(e.blur().value, "3.25");
+  e.type("junk");
+  assert.equal(e.blur().value, "3.25");
+  e.type("3.5");
+  assert.equal(e.value(), 3.5);
+  e.sync();
+  e.render().onKeyDown({ key: "ArrowDown", shiftKey: true, preventDefault() {} });
+  assert.equal(e.value(), 3.3);
+  e.sync();
+  e.type("999");
+  e.blur();
+  assert.equal(e.value(), 3.6);
+  e.sync();
+  assert.equal(e.button(1).disabled, true);
+  e.type("3.23");
+  e.render().onKeyDown({ key: "Escape", preventDefault() {} });
+  assert.equal(e.render().value, "3.6");
+  e.render({ coarseStep: undefined });
+  e.step(-1, { shiftKey: true });
+  assert.equal(e.value(), 3.55);
 });
-
-test('JSON file imports reject bad data without changing the design and report adjustments', async () => {
-  const app = appHarness(); app.field('length').props.onChange(22);
-  const before = app.plan().props.layout;
-  const input = {files: [{text: async () => '{bad JSON'}], value: 'bad.json'};
-  await app.find(n => n.props?.id === 'preset-file').props.onChange({currentTarget: input});
-  assert.deepEqual(app.plan().props.layout, before); assert.equal(input.value, '');
-  assert.match(app.find(n => n.props?.role === 'alert').props.children, /Invalid JSON/);
-  const revision = app.render()[0].key;
-  input.files = [{text: async () => JSON.stringify({name: 'Imported', config: {length: 99, doorCount: 2}, options: {showStanding: false}})}];
-  await app.find(n => n.props?.id === 'preset-file').props.onChange({currentTarget: input});
-  assert.equal(app.plan().props.config.length, 30);
-  assert.equal(app.plan().props.layout.sections.length, 6);
-  assert.equal(app.plan().props.showStanding, false);
-  assert.equal(app.find(n => n.props?.id === 'preset-name').props.value, 'Imported');
-  assert.notEqual(app.render()[0].key, revision);
-  assert.match(app.find(n => n.props?.className === 'preset-status help').props.children, /adjusted/);
-  assert.equal(app.button('Import JSON').props.disabled, false);
+test("dynamic numeric limits preserve the regular step grid and exact feasibility boundaries", () => {
+  const e = numberEditor(20, DESIGN_PARAMETERS.length);
+  e.render({ min: 13.05 });
+  e.type("20");
+  e.blur();
+  assert.equal(e.render().value, "20");
+  e.step(1);
+  assert.equal(e.value(), 20.1);
+  e.sync();
+  e.type("1");
+  e.blur();
+  assert.equal(e.value(), 13.05);
+  e.sync();
+  assert.equal(e.button(-1).disabled, true);
 });
-
-test('unavailable browser storage keeps saved presets usable for the current session', t => {
-  presetStorage(t, true);
-  const app = appHarness(); app.field('length').props.onChange(24);
-  app.button('Save preset').props.onClick();
-  assert.match(app.find(n => n.props?.className === 'preset-status help').props.children, /for this session/);
-  app.button('Reset all').props.onClick(); app.button('Load preset').props.onClick();
-  assert.equal(app.plan().props.config.length, 24);
+test("number fields suppress floating-point tails on load, updates, Escape and invalid drafts", () => {
+  const e = numberEditor(27.200000000000003, DESIGN_PARAMETERS.length);
+  assert.equal(e.render().value, "27.2");
+  assert.equal(e.render({ value: 24.300000000000004 }).value, "24.3");
+  e.type("24.");
+  assert.equal(e.render().value, "24.");
+  e.render().onKeyDown({ key: "Escape", preventDefault() {} });
+  assert.equal(e.render().value, "24.3");
+  e.type("invalid");
+  assert.equal(e.blur().value, "24.3");
+  assert.equal(e.render({ value: 13.062500000000002, min: 13.062500000000002 }).value, "13.0625");
 });
-
-test('end area controls support typed lengths, dynamic door limits and resets', () => {
-  const app = appHarness();
-  const editor = numberHarness(app.field('endLength'));
-  editor.type('1.1'); editor.blur();
-  assert.equal(app.plan().props.config.endLength, 1.1);
-  assert.ok(app.plan().props.layout.endAreas.every(r => r.width === 1.1));
-  assert.equal(app.render().filter(n => n.props?.name === 'endLength').length, 1);
-  assert.equal(app.render().filter(n => n.props?.name === 'gangwayWidth').length, 1);
-  app.field('doorOffset').props.onChange(0.5);
-  assert.equal(app.field('endLength').props.max, 0.4);
-  assert.equal(app.plan().props.config.endLength, 0.4);
-  assert.ok(app.plan().props.layout.endAreas.every(r => Math.abs(r.width - 0.4) < 1e-7));
-  app.field('gangwayWidth').props.onChange(2.4);
-  app.field('width').props.onChange(2.2);
-  assert.equal(app.plan().props.config.gangwayWidth, 2);
-  app.button('Reset all').props.onClick();
-  assert.equal(app.plan().props.layout.fixedOccupied.length, 0);
-  assert.equal(app.plan().props.config.endLength, 0);
-});
-
-test('fixed end regions are outside all click targets and gangway toggles only affect the graphic', () => {
-  const app = appHarness();
-  app.field('endLength').props.onChange(1);
-  const before = app.plan().props.layout;
-  let plan = app.plan(), nodes = all(plan.type(plan.props));
-  const fixed = nodes.find(n => n.props?.className === 'fixed-end');
-  assert.equal(fixed.props.onClick, undefined); assert.equal(fixed.props.tabIndex, undefined);
-  assert.equal(nodes.filter(n => n.props?.className === 'gangway').length, 0);
-  app.find(n => n.props?.id === 'show-gangways').props.onChange(true);
-  plan = app.plan(); nodes = all(plan.type(plan.props));
-  assert.equal(nodes.filter(n => n.props?.className === 'gangway').length, 2);
-  assert.deepEqual(plan.props.layout, before);
-  app.find(n => n.props?.id === 'show-gangways').props.onChange(false);
-  plan = app.plan(); nodes = all(plan.type(plan.props));
-  assert.equal(nodes.filter(n => n.props?.className === 'gangway').length, 0);
-  const mask = nodes.find(n => n.type === 'mask');
-  assert.equal(all(mask).filter(n => n.type === 'rect' && n.props.fill === 'black').length,
-    plan.props.layout.sections.flatMap(s => s.occupied).length + plan.props.layout.fixedOccupied.length);
-});
-
-test('end settings and the shared gangway toggle survive preset save and load', t => {
-  presetStorage(t);
-  const app = appHarness();
-  app.field('endLength').props.onChange(1);
-  app.field('gangwayWidth').props.onChange(1.5);
-  app.find(n => n.props?.id === 'show-gangways').props.onChange(true);
-  const before = app.plan().props;
-  app.button('Save preset').props.onClick(); app.button('Reset all').props.onClick(); app.button('Load preset').props.onClick();
-  const after = app.plan().props;
-  assert.deepEqual(after.config, before.config); assert.deepEqual(after.layout, before.layout);
-  assert.deepEqual(after.gangways, [true, true]);
-});
-
-test('end side strips cannot be selected while the central passage remains clear', () => {
-  const app = appHarness();
-  app.field('endLength').props.onChange(1.4);
-  const plan = app.plan(), nodes = all(plan.type(plan.props));
-  assert.equal(plan.props.layout.fixedOccupied.length, 4);
-  // At the maximum end length, the end region fills the entire first/last
-  // bay, so even its clear passage must have no seating-section target.
-  for (const section of [0, 1, 6, 7].map(i => plan.props.layout.sections[i])) {
-    assert.equal(section.hitAreas.length, 0);
-    assert.equal(section.seats.length, 0);
+test("Cars and Sets selectors expose named views, with independent set scaling", () => {
+  const d = designerHarness().get();
+  const cars = harness(() => CarsTab({ designer: d }));
+  const carView = () => all(cars.render()).find((n) => n.props?.id === "car-interior-view");
+  assert.deepEqual(
+    carView().props.options.map((o) => o.value),
+    ["side-on", "top-down", "both"],
+  );
+  for (const view of ["side-on", "top-down", "both"]) {
+    carView().props.onValueChange(view);
+    assert.equal(all(cars.render()).find((n) => n.type === TrainBlueprint).props.view, view);
   }
-  for (const block of plan.props.layout.fixedOccupied) {
-    const passage = plan.props.layout.endAreas[block.index];
-    assert.ok(block.y + block.height <= passage.y + 1e-7 || block.y >= passage.y + passage.height - 1e-7);
-  }
-  for (const fixed of nodes.filter(n => n.props?.className === 'fixed-end')) {
-    assert.equal(fixed.props.onClick, undefined); assert.equal(fixed.props.tabIndex, undefined);
+  const sets = harness(() => SetsTab({ designer: d, onEditType() {} }));
+  const selector = (id) => all(sets.render()).find((n) => n.props?.id === id);
+  const navigator = () => all(sets.render()).find((n) => n.type === SetNavigator);
+  assert.deepEqual(
+    selector("set-interior-view").props.options.map((o) => o.value),
+    ["simplified", "side-on", "top-down", "both"],
+  );
+  assert.equal(navigator().props.fitAll, true);
+  selector("set-interior-view").props.onValueChange("both");
+  selector("set-view-scale").props.onValueChange("standard");
+  assert.equal(navigator().props.view, "both");
+  assert.equal(navigator().props.fitAll, false);
+  selector("set-view-scale").props.onValueChange("fit-all");
+  assert.equal(navigator().props.view, "both");
+  assert.equal(navigator().props.fitAll, true);
+});
+test("selected deck, toggle, type and instance buttons use the default variant", () => {
+  const h = designerHarness();
+  h.get().addInstance(1);
+  const d = h.get();
+  const cars = all(harness(() => CarsTab({ designer: d })).render());
+  for (const button of cars.filter((n) => n.props?.["aria-pressed"]))
+    assert.equal(button.props.variant, "default");
+  const toggle = all(Toggle({ id: "toggle", label: "Toggle", checked: true, onChange() {} })).find(
+    (n) => n.props?.["aria-pressed"],
+  );
+  assert.equal(toggle.props.variant, "default");
+  const nav = all(harness(() => SetNavigator({ designer: d, editable: true })).render()).filter((n) =>
+    n.props?.className?.includes("car-instance"),
+  );
+  assert.equal(nav.filter((n) => n.props["aria-pressed"]).length, 1);
+  for (const button of nav)
+    assert.equal(button.props.variant, button.props["aria-pressed"] ? "default" : "outline");
+  const sets = all(harness(() => SetsTab({ designer: d, onEditType() {} })).render());
+  for (const button of sets.filter((n) => n.props?.["aria-pressed"]))
+    assert.equal(button.props.variant, "default");
+});
+test("set end insertion controls are symmetric and separate from between-car controls", () => {
+  const h = designerHarness();
+  h.get().addInstance(1);
+  h.get().addInstance(2);
+  const d = h.get(),
+    calls = [];
+  const nav = harness(() =>
+    SetNavigator({ designer: { ...d, addInstance: (index) => calls.push(index) }, editable: true }),
+  );
+  const tree = nav.render(),
+    children = tree.props.children.flat().filter(Boolean);
+  const left = children[0],
+    right = children.at(-1);
+  assert.equal(left.props["aria-label"], "Prepend car");
+  assert.equal(right.props["aria-label"], "Append car");
+  assert.equal(left.props.className, right.props.className);
+  assert.match(left.props.className, /end-insert/);
+  left.props.onClick();
+  right.props.onClick();
+  assert.deepEqual(calls, [0, d.design.cars.length]);
+  const between = all(tree).filter((n) => n.props?.["aria-label"]?.startsWith("Insert car at position"));
+  assert.equal(between.length, d.design.cars.length - 1);
+  for (const button of between) button.props.onClick();
+  assert.deepEqual(calls.slice(2), [1, 2]);
+});
+test("door offset controls follow symmetry of the selected deck rather than the whole car", () => {
+  const h = designerHarness();
+  const page = harness(() => CarsTab({ designer: h.get() }));
+  const field = (id) => all(page.render()).find((n) => n.props?.id === id);
+  h.get().updateDoors("mid-0", { count: 1 });
+  assert.equal(field("door-front-offset"), undefined);
+  assert.equal(field("door-rear-offset"), undefined);
+  h.get().updateDoors("mid-0", { count: 2 });
+  assert.ok(field("door-front-offset"));
+  assert.equal(field("door-rear-offset"), undefined);
+  h.get().updateType({
+    mode: "low",
+    length: 30,
+    offsets: [4, 4, 2, 2],
+    doors: { "mid-0": { count: 1, front: 0.4, rear: 0.4 } },
+  });
+  assert.ok(field("door-front-offset"));
+  assert.equal(field("door-rear-offset"), undefined);
+  h.get().updateDoors("mid-0", { count: 2 });
+  assert.ok(field("door-front-offset"));
+  assert.ok(field("door-rear-offset"));
+  field("door-deck").props.onValueChange("mid-1");
+  assert.ok(field("door-front-offset"));
+  assert.ok(field("door-rear-offset"));
+  h.get().updateDoors("mid-1", { count: 0 });
+  assert.equal(field("door-front-offset"), undefined);
+  assert.equal(field("door-rear-offset"), undefined);
+});
+test("editing a mirrored deck offset changes only its counterpart, including single-door positions", () => {
+  const h = designerHarness();
+  h.get().updateType({
+    mode: "low",
+    length: 30,
+    offsets: [4, 4, 2, 2],
+    doors: { "mid-0": { count: 2, front: 0.4, rear: 0.4 } },
+  });
+  h.get().updateDoors("mid-1", { front: 0.2 });
+  assert.equal(h.get().type.doors["mid-0"].front, 0.4);
+  assert.equal(h.get().type.doors["mid-0"].rear, 0.2);
+  assert.equal(h.get().type.doors["mid-1"].front, 0.2);
+  h.get().updateDoors("mid-1", { rear: 0.6 });
+  assert.equal(h.get().type.doors["mid-0"].front, 0.6);
+  assert.equal(h.get().type.doors["mid-0"].rear, 0.2);
+  h.get().updateDoors("mid-1", { count: 1 });
+  h.get().updateDoors("mid-1", { front: 0.8 });
+  assert.equal(h.get().type.doors["mid-1"].front, 0.8);
+  assert.equal(h.get().type.doors["mid-0"].rear, 0.8);
+  const doors = h.get().layout.doors.filter((d) => d.deckId.startsWith("mid"));
+  assert.ok(Math.abs(doors[0].x + doors[1].x + doors[0].width - h.get().layout.physicalLength) < 1e-6);
+});
+test("Center doors moves only the selected group to the usable deck center without changing spacing", () => {
+  for (const config of [
+    { mode: "uniform", symmetric: false, deckId: "mid-0", count: 3, front: 1, rear: 4 },
+    { mode: "low", symmetric: false, deckId: "lower-0", count: 2, front: 2, rear: 4 },
+    { mode: "low", symmetric: true, deckId: "mid-1", count: 1, front: 0.3, rear: 0.4 },
+    { mode: "low", symmetric: true, deckId: "mid-1", count: 2, front: 0.2, rear: 0.6 },
+  ]) {
+    const h = designerHarness(),
+      source = config.deckId === "mid-1" ? "mid-0" : config.deckId;
+    h.get().updateType({
+      mode: config.mode,
+      symmetric: config.symmetric,
+      length: 30,
+      offsets: [4, 4, 2, 2],
+      doors: { [source]: { count: config.count, front: config.front, rear: config.rear } },
+    });
+    const before = h.get().layout.doors.filter((d) => d.deckId === config.deckId);
+    assert.equal(before.length, config.count);
+    const others = h.get().layout.doors.filter((d) => d.deckId !== config.deckId);
+    h.get().centerDoors(config.deckId);
+    const after = h.get().layout.doors.filter((d) => d.deckId === config.deckId),
+      deck = h.get().layout.decks.find((d) => d.id === config.deckId);
+    const bounds = doorSectionBounds(deck, h.get().layout.stairs);
+    assert.equal(after.length, before.length);
+    assert.ok(
+      Math.abs((after[0].x + after.at(-1).x + after.at(-1).width) / 2 - (bounds.start + bounds.end) / 2) <
+        1e-6,
+    );
+    for (let i = 1; i < after.length; i++)
+      assert.ok(Math.abs(after[i].x - after[i - 1].x - before[i].x + before[i - 1].x) < 1e-6);
+    if (!config.symmetric)
+      assert.deepEqual(
+        h.get().layout.doors.filter((d) => d.deckId !== config.deckId),
+        others,
+      );
   }
 });
-
-test('configuration panels collapse independently and retain designs and view preferences', t => {
-  presetStorage(t);
-  const app = appHarness();
-  const ids = ['dimensions', 'doors', 'section', 'seats-standing', 'ends'];
-  const toggle = id => app.find(n => n.props?.id === `config-${id}-toggle`);
-  const content = id => app.find(n => n.props?.id === `config-${id}`);
-  const initial = app.plan().props.layout;
-  app.button('Save preset').props.onClick();
-  for (const id of ids) {
-    assert.equal(toggle(id).props['aria-expanded'], true);
-    assert.equal(toggle(id).props['aria-controls'], content(id).props.id);
-    toggle(id).props.onClick();
-    assert.equal(toggle(id).props['aria-expanded'], false);
-    assert.equal(content(id).props.hidden, true);
-    assert.deepEqual(app.plan().props.layout, initial);
-  }
-  toggle('dimensions').props.onClick();
-  assert.equal(content('dimensions').props.hidden, false);
-  assert.equal(content('doors').props.hidden, true);
-  app.field('width').props.onChange(3.2);
-  assert.equal(app.plan().props.config.width, 3.2);
-  app.plan().props.onSection(3);
-  assert.equal(toggle('section').props['aria-label'], 'Expand Section B2');
-  assert.equal(content('section').props.hidden, true);
-  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(true);
-  assert.equal(content('ends').props.hidden, true);
-  app.button('Load preset').props.onClick();
-  assert.equal(content('dimensions').props.hidden, false);
-  assert.equal(content('section').props.hidden, true);
-  assert.deepEqual(app.plan().props.layout, initial);
-  app.button('Reset all').props.onClick();
-  assert.equal(content('dimensions').props.hidden, false);
-  assert.equal(content('doors').props.hidden, true);
-  assert.equal(content('ends').props.hidden, true);
-  assert.deepEqual(app.plan().props.layout, initial);
+test("Center doors is available in door controls and disabled for a doorless deck", () => {
+  const h = designerHarness(),
+    page = harness(() => CarsTab({ designer: h.get() }));
+  const button = () => all(page.render()).find((n) => n.props?.children === "Center doors");
+  assert.equal(button().props.disabled, false);
+  h.get().updateType({ symmetric: false });
+  h.get().updateDoors("mid-0", { front: 1, rear: 3 });
+  button().props.onClick();
+  assert.equal(h.get().type.doors["mid-0"].front, h.get().type.doors["mid-0"].rear);
+  h.get().updateDoors("mid-0", { count: 0 });
+  assert.equal(button().props.disabled, true);
+  const before = h.get().design;
+  h.get().centerDoors("mid-0");
+  assert.deepEqual(h.get().design, before);
 });
-
-test('blueprint targets exclude the whole end region and gangways remain centered', () => {
-  const app = appHarness();
-  app.field('width').props.onChange(3.2);
-  app.field('endLength').props.onChange(0.5);
-  app.select('transverse');
-  app.plan().props.onSection(1);
-  app.select('transverse');
-  app.field('seatsPerRow').props.onChange(3);
-  app.find(n => n.props?.id === 'show-gangways').props.onChange(true);
-  const plan = app.plan(), nodes = all(plan.type(plan.props));
-  assert.notEqual(plan.props.layout.bays[0].center, plan.props.config.width / 2);
-  for (const target of nodes.filter(n => n.props?.className === 'section-hit')) {
-    assert.ok(target.props.x >= 0.6 - 1e-7);
-    assert.ok(target.props.x + target.props.width <= plan.props.config.length - 0.6 + 1e-7);
-  }
-  for (const end of plan.props.layout.endAreas) assert.equal(end.center, plan.props.config.width / 2);
+test("both views share one coordinate system and reverse together", () => {
+  const d = designerHarness().get();
+  const render = (view) =>
+    all(
+      harness(() =>
+        TrainBlueprint({ globals: d.design.globals, layout: d.layout, view, reversed: true, readOnly: true }),
+      ).render(),
+    );
+  const tree = render("both"),
+    svg = tree.filter((n) => n.type === "svg");
+  assert.equal(svg.length, 1);
+  const views = tree.filter((n) => n.props?.["data-view"]);
+  assert.deepEqual(
+    views.map((n) => n.props["data-view"]),
+    ["side-on", "top-down"],
+  );
+  const mirror = `translate(${d.layout.physicalLength} 0) scale(-1 1)`;
+  for (const group of views) assert.ok(all(group).some((n) => n.props?.transform === mirror));
+  assert.equal(tree.filter((n) => n.props?.role === "button").length, 0);
+  assert.equal(
+    render("side-on").some((n) => n.props?.["data-view"] === "top-down"),
+    false,
+  );
+  assert.equal(
+    render("top-down").some((n) => n.props?.["data-view"] === "side-on"),
+    false,
+  );
 });
-
-test('native typing reaches the real bundled input and updates geometry without blur', () => {
-  const app = appHarness();
-  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(false);
-  const editor = numberHarness(app.field('width'));
-  // Include the bundled Input wrapper so tests cover actual forwarded native
-  // input events, not just calling the field's numeric callback directly.
-  const hostInput = () => all(Input.render(editor.render(), null)).find(n => n.type === 'input').props;
-  assert.equal(hostInput().type, 'text');
-  assert.equal(hostInput().inputMode, 'decimal');
-  hostInput().onInput({currentTarget: {value: '3.1'}});
-  assert.equal(app.plan().props.config.width, 3.1);
-  assert.equal(app.plan().props.layout.innerWidth, 2.9);
-  editor.render({value: 3.1});
-  hostInput().onInput({currentTarget: {value: '3.'}});
-  assert.equal(app.plan().props.config.width, 3);
-  assert.equal(editor.render({value: 3}).value, '3.'); // No forced rewrite while typing a decimal.
-  hostInput().onInput({currentTarget: {value: '3.25'}});
-  assert.equal(app.plan().props.config.width, 3.25);
-  const field = app.field('width');
-  assert.equal(all(field.type(field.props)).find(n => n.type === Slider).props.value[0], 3.25);
-});
-
-test('super-compact mode removes every slider but keeps typed controls and the global reset', () => {
-  const app = appHarness(), before = app.plan().props.layout;
-  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(true);
-  assert.equal(app.render()[0].props.className, 'super-compact');
-  assert.deepEqual(app.plan().props.layout, before);
-  for (const type of ['longitudinal', 'occupied', 'transverse', 'box', 'empty']) {
-    app.select(type);
-    const fields = app.render().filter(n => n.type?.name === 'Field');
-    assert.ok(fields.length > 0);
-    for (const field of fields) {
-      const nodes = all(field.type(field.props));
-      assert.equal(nodes.filter(n => n.type === Slider).length, 0);
-      assert.equal(nodes.filter(n => n.props?.className === 'range-labels').length, 0);
-      assert.ok(nodes.some(n => n.type?.name === 'NumberEntry'));
-      assert.equal(nodes.some(n => n.props?.['aria-label']?.startsWith('Reset ')), false);
+test("wheel cores use mid-floor underside clearance and touch the rail independently of front-view flanges", () => {
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
+  for (const midFloorHeight of [0.7, 1.1, 1.6]) {
+    for (const mode of Object.keys(DECK_MODES)) {
+      const raw = initialDesign();
+      Object.assign(raw.globals, { midFloorHeight, maxHeight: 7 });
+      Object.assign(raw.carTypes[0], { mode, length: 30 });
+      const design = normalizeDesign(raw);
+      const layout = calculateCar(design.globals, design.carTypes[0]);
+      const radius = (0.75 * (midFloorHeight - GEOMETRY.floor)) / 2;
+      const front = all(FrontView({ globals: design.globals, layout }));
+      const side = all(
+        harness(() => TrainBlueprint({ globals: design.globals, layout, view: "side-on" })).render(),
+      );
+      const frontCores = front.filter((n) => n.props?.["data-wheel-core"]);
+      const sideCores = side.filter((n) => n.props?.["data-wheel-core"]);
+      assert.equal(frontCores.length, 2);
+      assert.equal(sideCores.length, 2);
+      for (const core of frontCores) {
+        close(core.props.height, 2 * radius);
+        close(core.props.y + core.props.height, layout.height);
+        close(core.props.y + radius, layout.height - radius);
+      }
+      for (const core of sideCores) {
+        assert.equal(core.type, "circle");
+        close(core.props.r, radius);
+        close(core.props.cy + core.props.r, layout.height);
+      }
+      const flanges = front.filter((n) => n.props?.["data-wheel-flange"]);
+      assert.equal(flanges.length, 2);
+      for (const flange of flanges) {
+        assert.ok(flange.props.y < layout.height - 2 * radius);
+        assert.ok(flange.props.y + flange.props.height > layout.height);
+      }
+      close(flanges[1].props.x - flanges[0].props.x - flanges[0].props.width, design.globals.gauge);
+      assert.equal(
+        side.some((n) => n.props?.["data-wheel-flange"]),
+        false,
+      );
+      const axle = front.find((n) => n.props?.["data-wheel-axle"]);
+      close(axle.props.y1, layout.height - radius);
+      for (const rail of [...front, ...side].filter((n) => n.props?.["data-rail-top"])) {
+        close(rail.props.y1, layout.height);
+        close(rail.props.y2, layout.height);
+      }
     }
   }
-  numberHarness(app.field('length')).type('24');
-  assert.equal(app.plan().props.config.length, 24);
-  app.button('Reset all').props.onClick();
-  assert.equal(app.render()[0].props.className, 'super-compact');
-  assert.equal(app.plan().props.config.length, 20);
-  app.find(n => n.props?.id === 'super-compact').props.onCheckedChange(false);
-  for (const field of app.render().filter(n => n.type?.name === 'Field')) {
-    assert.equal(all(field.type(field.props)).filter(n => n.type === Slider).length, 1);
+});
+test("front and side body outlines include floor thickness below unchanged interior floors", () => {
+  for (const mode of ["uniform", "low", "double-uniform", "upper-through"]) {
+    const raw = initialDesign();
+    raw.globals.maxHeight = 7;
+    raw.carTypes[0].mode = mode;
+    raw.carTypes[0].length = 30;
+    const d = normalizeDesign(raw),
+      layout = calculateCar(d.globals, d.carTypes[0]);
+    const interiorY = layout.height - Math.min(...layout.decks.map((deck) => deck.elevation));
+    const front = all(FrontView({ globals: d.globals, layout }));
+    const profile = all(
+      harness(() => TrainBlueprint({ globals: d.globals, layout, view: "side-on" })).render(),
+    );
+    for (const tree of [front, profile]) {
+      const body = tree.find((n) => n.type === "rect");
+      assert.ok(Math.abs(body.props.height - interiorY - GEOMETRY.floor) < 1e-7);
+      assert.ok(tree.some((n) => n.type === "line" && n.props.y1 === interiorY && n.props.y2 === interiorY));
+    }
+  }
+});
+test("deck outline transitions align with the seating and stair geometry", () => {
+  for (const mode of Object.keys(DECK_MODES)) {
+    const raw = initialDesign();
+    raw.carTypes[0].mode = mode;
+    raw.carTypes[0].length = 30;
+    raw.globals.maxHeight = 7;
+    const design = normalizeDesign(raw),
+      layout = calculateCar(design.globals, design.carTypes[0]);
+    const tree = all(
+      harness(() =>
+        TrainBlueprint({ globals: design.globals, layout, view: "both", readOnly: true }),
+      ).render(),
+    );
+    const outlines = tree.filter((n) => n.props?.["data-deck-outline"]);
+    assert.equal(outlines.length, layout.decks.length);
+    for (const deck of layout.decks) {
+      const outline = outlines.find((n) => n.props["data-deck-outline"] === deck.id).props;
+      const start = deck.start <= 0.100001 ? 0 : deck.start,
+        end = deck.end >= layout.physicalLength - 0.100001 ? layout.physicalLength : deck.end;
+      assert.ok(Math.abs(outline.x - start) < 1e-7);
+      assert.ok(Math.abs(outline.x + outline.width - end) < 1e-7);
+      for (const section of layout.sections.filter((s) => s.deckId === deck.id)) {
+        assert.ok(section.start >= outline.x - 1e-7);
+        assert.ok(section.start + section.length <= outline.x + outline.width + 1e-7);
+      }
+    }
+  }
+});
+test("copy to other side only changes the directly opposite bay, including stair-divided decks", () => {
+  for (const mode of ["uniform", "upper-through"]) {
+    const h = designerHarness();
+    h.get().updateType({ symmetric: false, mode });
+    const source = h.get().layout.sections.find((s) => s.side === 0 && s.bay === 1);
+    assert.ok(source);
+    h.get().pickSection(source.key);
+    h.get().updateSection({ type: "occupied", occupiedWidth: 0.8 });
+    const before = h.get().layout.sections;
+    const opposite = before.find(
+      (s) => s.deckId === source.deckId && s.bay === source.bay && s.side !== source.side,
+    );
+    h.get().copyTo(false);
+    for (const s of h.get().layout.sections) {
+      if (s.key === opposite.key) assert.equal(s.config.type, "occupied");
+      else assert.deepEqual(s.config, before.find((b) => b.key === s.key).config);
+    }
+    h.get().copyTo(true);
+    assert.ok(h.get().layout.sections.every((s) => s.config.type === "occupied"));
+  }
+});
+test("Cars statistics follow the interior and precede car parameters, reporting one selected car", () => {
+  const h = designerHarness();
+  h.get().addInstance(1);
+  const render = () => all(CarStatistics({ layout: h.get().layout }));
+  const value = (id) => render().find((n) => n.props?.["data-testid"] === `car-stat-${id}`).props.children;
+  const page = harness(() => CarsTab({ designer: h.get() }));
+  const children = page.render().props.children.filter(Boolean);
+  const statistics = children.findIndex((n) => n.type === CarStatistics);
+  assert.equal(children[statistics - 1].props.className, "car-workspace");
+  assert.equal(children[statistics + 1].props.id, "car-main");
+  assert.equal(value("doors"), 6);
+  assert.equal(value("total-passengers"), h.get().layout.totalPassengers);
+  assert.equal(value("seated-passengers"), h.get().layout.seats);
+  assert.equal(value("standing-passengers"), h.get().layout.standingPassengers);
+  h.get().updateType({ mode: "double" });
+  assert.equal(value("floor-area"), `${h.get().layout.floorArea.toFixed(2)} m²`);
+  assert.equal(value("standing-area"), `${h.get().layout.standingArea.toFixed(2)} m²`);
+  h.get().updateGlobal("standingAllowed", false);
+  assert.equal(value("standing-passengers"), 0);
+  assert.equal(value("standing-area"), "0.00 m²");
+  assert.equal(value("total-passengers"), value("seated-passengers"));
+});
+test("top-down layers put upper outlines, seats, ends and stairs above lower/mid decks", () => {
+  for (const mode of Object.keys(DECK_MODES)) {
+    const raw = initialDesign();
+    raw.globals.maxHeight = 7;
+    raw.carTypes[0].mode = mode;
+    raw.carTypes[0].length = 30;
+    const d = normalizeDesign(raw),
+      layout = calculateCar(d.globals, d.carTypes[0]),
+      hasUpper = layout.decks.some((d) => d.level === "upper");
+    const tree = all(harness(() => TrainBlueprint({ globals: d.globals, layout })).render());
+    const offset = (level) => (hasUpper && level !== "upper" ? d.globals.width + 0.9 : 0);
+    for (const s of layout.sections)
+      assert.equal(tree.find((n) => n.key === s.key).props.transform, `translate(0 ${offset(s.level)})`);
+    const base = tree.find((n) => n.type === "g" && n.key === "base");
+    assert.equal(base.props.transform, `translate(0 ${offset("mid")})`);
+    if (hasUpper)
+      assert.equal(tree.find((n) => n.type === "g" && n.key === "upper").props.transform, "translate(0 0)");
+    for (const s of layout.stairs)
+      assert.ok(
+        tree.some(
+          (n) =>
+            n.props?.role === "img" && n.props.transform === `translate(${s.x} ${s.y + offset(s.level)})`,
+        ),
+      );
+    for (const e of layout.ends)
+      assert.equal(
+        tree.find((n) => n.props?.["aria-label"]?.startsWith(`End ${e.index + 1},`)).props.transform,
+        `translate(0 ${offset(e.level)})`,
+      );
   }
 });

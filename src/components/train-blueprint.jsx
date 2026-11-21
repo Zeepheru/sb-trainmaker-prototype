@@ -1,0 +1,469 @@
+import { useId } from "react";
+import { GEOMETRY as A, DESIGN_PARAMETERS as P, wheelGeometry } from "../design-config.ts";
+import { subtractRectangles } from "../model.ts";
+
+const levelY = (level, width, hasUpper) => (hasUpper && level !== "upper" ? width + 0.9 : 0);
+const FRONT_VIEW_SCALE = 55; // CSS pixels per metre, including on smaller screens.
+export function FrontView({ globals: g, layout }) {
+  const h = layout.height,
+    floor = layout.decks.length ? Math.min(...layout.decks.map((d) => d.elevation)) : g.midFloorHeight;
+  const left = (g.width - g.gauge) / 2,
+    right = left + g.gauge;
+  const wheel = wheelGeometry(g);
+  const axleY = h - wheel.radius;
+  return (
+    <svg
+      className='front-view drawing'
+      viewBox={`-.4 -.4 ${g.width + 0.8} ${h + 1}`}
+      width={(g.width + 0.8) * FRONT_VIEW_SCALE}
+      height={(h + 1) * FRONT_VIEW_SCALE}
+      role='img'
+      aria-label={`Front view: ${g.width} m wide, ${h.toFixed(2)} m high, ${g.gauge} m rail gauge`}
+    >
+      <rect x='0' y='0' width={g.width} height={h - floor + A.floor} fill='none' />
+      {[...new Set(layout.decks.map((d) => d.elevation))].map((z) => (
+        <line key={z} x1='0' x2={g.width} y1={h - z} y2={h - z} />
+      ))}
+      <line
+        data-wheel-axle
+        x1={left - wheel.flangeWidth - wheel.treadWidth / 2}
+        x2={right + wheel.flangeWidth + wheel.treadWidth / 2}
+        y1={axleY}
+        y2={axleY}
+        strokeWidth='.07'
+      />
+      {[left - wheel.flangeWidth - wheel.treadWidth, right + wheel.flangeWidth].map((x, i) => (
+        <g key={i}>
+          <rect
+            data-wheel-core
+            x={x}
+            y={h - 2 * wheel.radius}
+            width={wheel.treadWidth}
+            height={2 * wheel.radius}
+            fill='var(--diagram-occupied)'
+          />
+          <rect
+            data-wheel-flange
+            x={i === 0 ? left - wheel.flangeWidth : right}
+            y={h - 2 * wheel.radius - wheel.flangeDepth}
+            width={wheel.flangeWidth}
+            height={2 * (wheel.radius + wheel.flangeDepth)}
+            fill='var(--diagram-occupied)'
+          />
+          <line
+            data-rail-top
+            x1={i === 0 ? x - 0.05 : x}
+            x2={x + wheel.treadWidth + (i === 0 ? 0 : 0.05)}
+            y1={h}
+            y2={h}
+          />
+        </g>
+      ))}
+      <text x={g.width / 2} y={h + 0.38}>
+        {g.width.toFixed(2)} m · {h.toFixed(2)} m
+      </text>
+    </svg>
+  );
+}
+
+// Deck spans already use interior coordinates. Only physical body ends need
+// wall caps; expanding every segment shifts floor transitions past the stairs.
+function deckBounds(deck, length) {
+  const start = deck.start <= A.wall + 1e-6 ? 0 : deck.start;
+  const end = deck.end >= length - A.wall - 1e-6 ? length : deck.end;
+  return { x: start, width: end - start };
+}
+function drawProfile(g, layout, reversed) {
+  const L = layout.physicalLength;
+  const wheel = wheelGeometry(g);
+  return (
+    <>
+      <g transform={reversed ? `translate(${L} 0) scale(-1 1)` : undefined}>
+        <rect
+          x='0'
+          y='0'
+          width={L}
+          height={layout.height - Math.min(...layout.decks.map((d) => d.elevation)) + A.floor}
+          fill='var(--diagram-bg)'
+        />
+        {layout.decks.map((deck) => (
+          <g key={deck.id}>
+            <rect
+              x={deck.start}
+              y={layout.height - deck.elevation - g.cabinHeight}
+              width={deck.end - deck.start}
+              height={g.cabinHeight}
+              fill='var(--diagram-cabin)'
+            />
+            <line
+              x1={deck.start}
+              x2={deck.end}
+              y1={layout.height - deck.elevation}
+              y2={layout.height - deck.elevation}
+            />
+          </g>
+        ))}
+        {layout.doors.map((door, i) => {
+          const deck = layout.decks.find((d) => d.id === door.deckId);
+          return (
+            <rect
+              key={i}
+              x={door.x}
+              y={layout.height - deck.elevation - g.cabinHeight}
+              width={door.width}
+              height={g.cabinHeight}
+              fill='var(--diagram-bg)'
+              strokeDasharray='.08 .06'
+            />
+          );
+        })}
+        {layout.stairs.map((s, i) => {
+          const deck = layout.decks.find(
+            (d) => d.level === s.level && s.x >= d.start - 1e-6 && s.x + s.width <= d.end + 1e-6,
+          );
+          const front = s.turn && s.level === "upper" ? !s.front : s.front;
+          return (
+            <path
+              key={i}
+              d={`M ${s.x} ${layout.height - (front ? s.targetElevation : deck.elevation)} L ${s.x + s.width} ${layout.height - (front ? deck.elevation : s.targetElevation)}`}
+              strokeWidth='.06'
+            />
+          );
+        })}
+        {[1, L - 1.5].map((x, i) => (
+          <circle
+            key={i}
+            data-wheel-core
+            cx={x}
+            cy={layout.height - wheel.radius}
+            r={wheel.radius}
+            fill='var(--diagram-occupied)'
+          />
+        ))}
+        <line data-rail-top x1='0' x2={L} y1={layout.height} y2={layout.height} />
+      </g>
+      <text x={L / 2} y={layout.height + 0.4}>
+        {L.toFixed(2)} m body · {layout.height.toFixed(2)} m high
+      </text>
+    </>
+  );
+}
+function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, readOnly }) {
+  const L = layout.physicalLength,
+    W = g.width;
+  const hasUpper = layout.decks.some((d) => d.level === "upper");
+  const hatch =
+    0.2 -
+    (0.1 * (g.standingDensity - P.standingDensity.min)) / (P.standingDensity.max - P.standingDensity.min);
+  // Draw free space directly instead of relying on SVG mask repaint invalidation.
+  const standing = Object.fromEntries(
+    ["base", "upper"].map((level) => {
+      const onLevel = (r) => (r.level === "upper") === (level === "upper");
+      const floors = layout.decks.filter(onLevel).map((d) => ({
+        x: d.start,
+        y: A.wall,
+        width: d.end - d.start,
+        height: W - 2 * A.wall,
+      }));
+      const exclusions = [
+        ...layout.blocked,
+        ...layout.sections.flatMap((s) => s.occupied.map((r) => ({ ...r, level: s.level }))),
+      ].filter(onLevel);
+      return [level, subtractRectangles(floors, exclusions)];
+    }),
+  );
+  const groupProps = (label, onClick, active) =>
+    readOnly
+      ? {}
+      : {
+          role: "button",
+          tabIndex: 0,
+          "aria-label": label,
+          "aria-pressed": active,
+          "data-section-selection": true,
+          onClick,
+          onKeyDown: (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onClick();
+            }
+          },
+        };
+
+  return (
+    <>
+      <defs>
+        <pattern
+          id={`${id}-hatch`}
+          width={hatch}
+          height={hatch}
+          patternUnits='userSpaceOnUse'
+          patternTransform='rotate(45)'
+        >
+          <line x1='0' x2='0' y1='0' y2={hatch} stroke='var(--diagram-hatch)' strokeWidth='.025' />
+        </pattern>
+      </defs>
+      <g transform={reversed ? `translate(${L} 0) scale(-1 1)` : undefined}>
+        {["base", ...(hasUpper ? ["upper"] : [])].map((level) => (
+          <g key={level} transform={`translate(0 ${level === "base" && hasUpper ? W + 0.9 : 0})`}>
+            {layout.decks
+              .filter((d) => (d.level === "upper") === (level === "upper"))
+              .map((d) => (
+                <rect
+                  key={d.id}
+                  {...deckBounds(d, L)}
+                  data-deck-outline={d.id}
+                  data-level={d.level}
+                  y='0'
+                  height={W}
+                  fill='var(--diagram-bg)'
+                />
+              ))}
+            {g.showStanding && g.standingAllowed && (
+              <path
+                data-standing-level={level}
+                d={standing[level]
+                  .map((r) => `M ${r.x} ${r.y} h ${r.width} v ${r.height} h ${-r.width} Z`)
+                  .join(" ")}
+                fill={`url(#${id}-hatch)`}
+                stroke='none'
+                pointerEvents='none'
+              />
+            )}
+          </g>
+        ))}
+        {layout.sections.map((s) => (
+          <g
+            key={s.key}
+            transform={`translate(0 ${levelY(s.level, W, hasUpper)})`}
+            className={`seating-section ${selected?.kind === "section" && selected.key === s.key ? "selected" : ""}`}
+            {...groupProps(
+              `${s.level} seating section, ${s.config.type}, ${s.seats.length} seats`,
+              () => onSection(s.key),
+              selected?.kind === "section" && selected.key === s.key,
+            )}
+          >
+            <title>{`${s.level} deck · ${s.length.toFixed(2)} m · ${s.seats.length} seats`}</title>
+            {s.hitAreas.map((r, i) => (
+              <rect key={i} className='section-hit' {...r} />
+            ))}
+            <g className='seat-shapes'>
+              {s.config.type === "occupied" &&
+                s.occupied.map((r, i) => (
+                  <g key={i}>
+                    <rect {...r} fill='var(--diagram-occupied)' />
+                    <path
+                      d={`M ${r.x} ${r.y} l ${r.width} ${r.height} m 0 ${-r.height} l ${-r.width} ${r.height}`}
+                    />
+                  </g>
+                ))}
+              {s.seats.map((r, i) => (
+                <g key={i}>
+                  <rect x={r.x} y={r.y} width={r.width} height={r.height} fill='var(--diagram-seat)' />
+                  {r.facing === "right" || r.facing === "left" ? (
+                    <line
+                      x1={r.facing === "right" ? r.x + 0.06 : r.x + r.width - 0.06}
+                      x2={r.facing === "right" ? r.x + 0.06 : r.x + r.width - 0.06}
+                      y1={r.y + 0.03}
+                      y2={r.y + r.height - 0.03}
+                      strokeWidth='.05'
+                    />
+                  ) : (
+                    <line
+                      x1={r.x + 0.03}
+                      x2={r.x + r.width - 0.03}
+                      y1={r.facing === "down" ? r.y + 0.06 : r.y + r.height - 0.06}
+                      y2={r.facing === "down" ? r.y + 0.06 : r.y + r.height - 0.06}
+                      strokeWidth='.05'
+                    />
+                  )}
+                </g>
+              ))}
+            </g>
+          </g>
+        ))}
+        {layout.ends.map((e) => (
+          <g
+            key={e.index}
+            transform={`translate(0 ${levelY(e.level, W, hasUpper)})`}
+            className={`seating-section ${selected?.kind === "end" && selected.index === e.index ? "selected" : ""}`}
+            {...groupProps(
+              `End ${e.index + 1}, ${e.config.kind}${e.config.driving ? ", driving end" : ""}`,
+              () => onEnd(e.index),
+              selected?.kind === "end" && selected.index === e.index,
+            )}
+          >
+            {e.occupied.map((r, i) => (
+              <rect
+                key={i}
+                {...r}
+                fill={e.config.kind === "cab" ? "var(--diagram-cab)" : "var(--diagram-occupied)"}
+              />
+            ))}
+            {e.config.driving && (
+              <path d={`M ${e.index === 0 ? 0.12 : L - 0.12} .1 v ${W - 0.2}`} strokeWidth='.09' />
+            )}
+            <rect
+              x={e.index === 0 ? A.wall : Math.min(e.x, L - A.wall - 0.14)}
+              y={A.wall}
+              width={Math.max(0.14, e.width)}
+              height={W - 2 * A.wall}
+              className='section-hit'
+            />
+            {e.gangway && (
+              <g>
+                <line
+                  x1={e.index === 0 ? 0 : L}
+                  x2={e.index === 0 ? 0 : L}
+                  y1={(W - g.gangwayWidth) / 2}
+                  y2={(W + g.gangwayWidth) / 2}
+                  stroke='var(--diagram-bg)'
+                  strokeWidth='.09'
+                />
+                {[-1, 1].map((side) => (
+                  <line
+                    key={side}
+                    x1={e.index === 0 ? -0.25 : L}
+                    x2={e.index === 0 ? 0 : L + 0.25}
+                    y1={(W + side * g.gangwayWidth) / 2}
+                    y2={(W + side * g.gangwayWidth) / 2}
+                  />
+                ))}
+              </g>
+            )}
+          </g>
+        ))}
+        {layout.blocked
+          .filter(
+            (r) =>
+              !layout.ends.some(
+                (e) =>
+                  e.level === r.level && Math.abs(e.x - r.x) < 1e-6 && Math.abs(e.width - r.width) < 1e-6,
+              ),
+          )
+          .map((r, i) => (
+            <rect
+              key={i}
+              x={r.x}
+              y={r.y + levelY(r.level, W, hasUpper)}
+              width={r.width}
+              height={r.height}
+              fill='var(--diagram-occupied)'
+              pointerEvents='none'
+            />
+          ))}
+        {layout.stairs.map((s, i) => (
+          <g
+            key={i}
+            transform={`translate(${s.x} ${s.y + levelY(s.level, W, hasUpper)})`}
+            aria-label={`${s.up ? "Up" : "Down"} stairs`}
+            role='img'
+          >
+            <rect width={s.width} height={s.height} fill='var(--diagram-stair)' />
+            {Array.from({ length: Math.max(2, Math.ceil(s.width / 0.22)) }, (_, j) => (
+              <line
+                key={j}
+                x1={((j + 0.5) * s.width) / Math.ceil(s.width / 0.22)}
+                x2={((j + 0.5) * s.width) / Math.ceil(s.width / 0.22)}
+                y1='0'
+                y2={s.height}
+              />
+            ))}
+            <path
+              d={
+                s.turn
+                  ? `M .1 ${s.height * 0.7} H ${s.width * 0.65} V ${s.height * 0.25}`
+                  : `M .1 ${s.height / 2} H ${s.width - 0.1}`
+              }
+              strokeWidth='.05'
+            />
+          </g>
+        ))}
+        {layout.doors.map((d, i) => (
+          <g key={i} transform={`translate(0 ${levelY(d.level, W, hasUpper)})`}>
+            {[0, W].map((y) => (
+              <line
+                key={y}
+                x1={d.x}
+                x2={d.x + d.width}
+                y1={y}
+                y2={y}
+                stroke='var(--diagram-bg)'
+                strokeWidth='.12'
+              />
+            ))}
+            {[0, W].map((y) => (
+              <line key={y} x1={d.x} x2={d.x + d.width} y1={y} y2={y} strokeDasharray='.1 .07' />
+            ))}
+          </g>
+        ))}
+      </g>
+      {hasUpper && (
+        <g>
+          <text x={L / 2} y={-0.15}>
+            Upper deck
+          </text>
+          <text x={L / 2} y={W + 0.65}>
+            {layout.decks.some((d) => d.level === "mid") ? "Lower / mid deck" : "Lower deck"}
+          </text>
+        </g>
+      )}
+    </>
+  );
+}
+
+export function TrainBlueprint({
+  globals: g,
+  layout,
+  selected,
+  onSection,
+  onEnd,
+  view = "top-down",
+  reversed = false,
+  readOnly = false,
+}) {
+  const id = useId().replace(/:/g, "");
+  const L = layout.physicalLength,
+    W = g.width;
+  const planHeight = layout.decks.some((d) => d.level === "upper") ? 2 * W + 0.9 : W;
+  const profileHeight = layout.height + 0.6;
+  const planOffset = view === "both" ? profileHeight + 0.7 : 0;
+  const height = view === "side-on" ? profileHeight : planOffset + planHeight;
+  const label =
+    view === "side-on"
+      ? "Car side profile with floor elevations and doors"
+      : view === "both"
+        ? "Car interior: side-on and top-down"
+        : "Car interior plan";
+  return (
+    <div className='blueprint-scroll'>
+      <svg
+        className={`train-plan drawing ${view === "side-on" ? "profile-plan" : view === "both" ? "both-plan" : ""}`}
+        viewBox={`-.45 -.45 ${L + 0.9} ${height + 0.9}`}
+        role={view === "side-on" ? "img" : "group"}
+        aria-label={label}
+        data-interior-view={view}
+      >
+        {view !== "top-down" && (
+          <g
+            data-view='side-on'
+            role={view === "both" ? "img" : undefined}
+            aria-label={view === "both" ? "Car side profile with floor elevations and doors" : undefined}
+          >
+            {drawProfile(g, layout, reversed)}
+          </g>
+        )}
+        {view !== "side-on" && (
+          <g
+            transform={`translate(0 ${planOffset})`}
+            data-view='top-down'
+            role={view === "both" ? "group" : undefined}
+            aria-label={view === "both" ? "Car interior plan" : undefined}
+          >
+            {drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, readOnly })}
+          </g>
+        )}
+      </svg>
+    </div>
+  );
+}

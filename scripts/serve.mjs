@@ -13,6 +13,7 @@ const mime = {
   ".tsx": "text/javascript",
   ".css": "text/css",
   ".otf": "font/otf",
+  ".ttf": "font/ttf",
   ".json": "application/json",
   ".map": "application/json",
 };

@@ -80,13 +80,17 @@ export const Panel = ({ title, description, children, collapse, ...props }) => (
               onClick={collapse.onToggle}
             >
               {title}
-              <span aria-hidden={true}>{collapse.expanded ? "-" : "+"}</span>
             </Button>
           ) : (
             title
           )}
         </CardTitle>
         <Hint label={title}>{description}</Hint>
+        {collapse && (
+          <span className='panel-collapse-indicator' aria-hidden={true}>
+            {collapse.expanded ? "-" : "+"}
+          </span>
+        )}
       </div>
     </CardHeader>
     <CardContent
@@ -102,19 +106,40 @@ export const Panel = ({ title, description, children, collapse, ...props }) => (
   </Card>
 );
 
-function snapNumber(value, min, max, step) {
+function snapNumber(value, min, max, step, stepBase = min) {
   const bounded = Math.max(min, Math.min(max, value));
-  return Number(Math.max(min, Math.min(max, min + Math.round((bounded - min) / step) * step)).toFixed(6));
+  if (bounded === min || bounded === max) return Number(bounded.toFixed(6));
+  return Number(
+    Math.max(min, Math.min(max, stepBase + Math.round((bounded - stepBase) / step) * step)).toFixed(6),
+  );
 }
 
-function NumberEntry({ id, label, value, min, max, step, coarseStep, unit, disabled, onChange }) {
-  const [draft, setDraft] = useState(String(value));
+// Geometry retains six decimal places, including limits finer than the field's
+// regular step. Avoid exposing binary floating-point tails in applied values.
+const numberText = (value) => String(Number(value.toFixed(6)));
+
+function NumberEntry({
+  id,
+  label,
+  descriptionId,
+  value,
+  min,
+  max,
+  step,
+  stepBase,
+  coarseStep,
+  unit,
+  disabled,
+  onChange,
+}) {
+  const applied = numberText(value);
+  const [draft, setDraft] = useState(applied);
   useEffect(() => {
-    setDraft((current) => (current.trim() !== "" && Number(current) === value ? current : String(value)));
+    setDraft((current) => (current.trim() !== "" && Number(current) === Number(applied) ? current : applied));
   }, [value, min, max]);
   function normalized(raw) {
     if (raw.trim() === "" || !Number.isFinite(Number(raw))) return null;
-    return snapNumber(Number(raw), min, max, step);
+    return snapNumber(Number(raw), min, max, step, stepBase);
   }
   function edit(event) {
     const raw = event.currentTarget.value;
@@ -125,7 +150,7 @@ function NumberEntry({ id, label, value, min, max, step, coarseStep, unit, disab
   }
   function commit(event) {
     const next = normalized(event.currentTarget.value);
-    setDraft(String(next ?? value));
+    setDraft(numberText(next ?? value));
     if (next !== null && next !== value) onChange(next);
   }
   const current = normalized(draft) ?? value;
@@ -133,7 +158,7 @@ function NumberEntry({ id, label, value, min, max, step, coarseStep, unit, disab
     if (disabled) return;
     const increment = shiftKey ? (coarseStep ?? step) : step;
     const next = normalized(String(current + direction * increment));
-    setDraft(String(next));
+    setDraft(numberText(next));
     if (next !== value) onChange(next);
   }
   return (
@@ -163,10 +188,11 @@ function NumberEntry({ id, label, value, min, max, step, coarseStep, unit, disab
         disabled={disabled}
         value={draft}
         aria-label={label}
+        aria-describedby={descriptionId}
         role='spinbutton'
         aria-valuemin={min}
         aria-valuemax={max}
-        aria-valuenow={value}
+        aria-valuenow={Number(applied)}
         title='Type a value. Valid edits apply immediately; Enter or leaving the field rounds and clamps. Escape restores the applied value.'
         onInput={edit}
         onBlur={commit}
@@ -181,7 +207,7 @@ function NumberEntry({ id, label, value, min, max, step, coarseStep, unit, disab
           }
           if (event.key === "Escape") {
             event.preventDefault();
-            setDraft(String(value));
+            setDraft(applied);
           }
         }}
       />
@@ -202,8 +228,22 @@ function NumberEntry({ id, label, value, min, max, step, coarseStep, unit, disab
   );
 }
 
-export function Field({ name, value, onChange, min, max, disabled = false, description, compact = false }) {
-  const p = P[name];
+export function Field({
+  name,
+  value,
+  onChange,
+  min,
+  max,
+  disabled = false,
+  description,
+  subtitle,
+  compact = true,
+  parameter,
+  label,
+  id,
+}) {
+  const p = { ...(parameter ?? P[name]), ...(label ? { label } : {}) };
+  const inputId = id ?? `${name}-number`;
   const lower = min ?? p.min;
   const upper = max ?? p.max;
   const help = [
@@ -216,17 +256,26 @@ export function Field({ name, value, onChange, min, max, disabled = false, descr
   return (
     <div className='field'>
       <div className='field-heading'>
-        <div className='control-label'>
-          <Label htmlFor={`${name}-number`}>{p.label}</Label>
-          <Hint label={p.label}>{help}</Hint>
+        <div className='field-label'>
+          <div className='control-label'>
+            <Label htmlFor={inputId}>{p.label}</Label>
+            <Hint label={p.label}>{help}</Hint>
+          </div>
+          {subtitle && (
+            <div id={`${inputId}-subtitle`} className='field-subtitle'>
+              {subtitle}
+            </div>
+          )}
         </div>
         <NumberEntry
-          id={`${name}-number`}
+          id={inputId}
           label={p.label}
+          descriptionId={subtitle ? `${inputId}-subtitle` : undefined}
           value={value}
           min={lower}
           max={upper}
           step={p.step}
+          stepBase={p.min}
           coarseStep={p.coarseStep}
           unit={p.unit}
           disabled={disabled || upper <= lower}
@@ -247,7 +296,13 @@ export function Field({ name, value, onChange, min, max, disabled = false, descr
             const direction = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
             if (!direction) return;
             event.preventDefault();
-            const next = snapNumber(value + direction * (p.coarseStep ?? p.step), lower, upper, p.step);
+            const next = snapNumber(
+              value + direction * (p.coarseStep ?? p.step),
+              lower,
+              upper,
+              p.step,
+              p.min,
+            );
             if (next !== value) onChange(next);
           }}
           aria-label={`${p.label} slider`}
@@ -318,7 +373,7 @@ export function Toggle({ id, label, checked, onChange, description }) {
         <Button
           id={id}
           type='button'
-          variant='outline'
+          variant={checked ? "default" : "outline"}
           className='toggle-value'
           aria-pressed={checked}
           onClick={() => onChange(!checked)}

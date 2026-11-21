@@ -1,180 +1,172 @@
-# Prototype Description
+# Prototype description
 
-A single-car interior passenger layout designer, intended for later use as a component of a Subway Builder mod. The current prototype runs locally in a browser using the components, stylesheet, fonts and React runtime supplied in [`prototype-ui`](../prototype-ui/README.md).
+A browser-based Subway Builder train designer using the supplied `prototype-ui` components, stylesheet, fonts and React runtime. The revised requirements are in [new-additions.md](new-additions.md). This document describes the implementation.
 
-Use the standard Subway Builder UI components wherever possible. Keep styling minimal, compact and functional. [`example/B07.pdf`](../example/B07.pdf) is a technical schematic reference for the interior view.
+## Interface
 
-## Screen layout and controls
+The presets toolbar stays above a statistics sidebar and tabbed editor. The sidebar contains a front view with flanged wheels, an axle and gauge-dependent flange spacing. The cabin and floor lines use the selected type's elevations and external height. The front view uses a fixed scale of 55 CSS pixels per metre on all screen sizes; its area grows vertically with the train height instead of shrinking the drawing to fit a height cap.
 
-The interface contains, in vertical order:
+Tabs are Physical (initial), Sets, Cars, Performance and Cost. Errors is a disabled placeholder because geometry is automatically constrained. Debug appears with `?debug` and provides browser-preset deletion controls. Track assignments remain a placeholder for future work.
 
-1. A heading, **Super-compact** switch and **Reset all** action.
-2. A presets toolbar for naming, saving, loading, importing and exporting designs.
-3. Dynamically updating blueprint-style graphics: a frontal cross-section silhouette, currently a rectangle with wheels, and a horizontally aligned top-down interior plan showing doors, seats, occupied areas and optional gangways.
-4. One rectangular TrainType-style statistics panel with two-column key-value rows and bold monospace values: seats, standing passengers, total passengers, standing area, interior floor area and excluded area.
-5. Configuration panels for dimensions, doors, the selected seating section, global seats/standing settings and shared car-end settings.
-6. Expandable calculation assumptions.
+Panels have independent collapse buttons. Numeric fields use typed inputs between horizontal minus/plus buttons. There is no super-compact mode or default slider. Selectors use arrow buttons and a styled dropdown; toggles use arrows around On/Off. Tooltips contain descriptions, bounds and step information. Reset all restores the design without deleting saved presets.
 
-Each of the five configuration panels can be collapsed independently using its heading button, with keyboard support and an expanded/collapsed indicator. Panels start expanded. Collapsing retains field values and drafts; selecting another seating section updates that panel without expanding it. Collapse state is a view preference retained through **Reset all** and preset loading, and is not saved in presets.
+Configuration panels use CSS columns with a preferred width of 360 px and 12 px spacing. The column count adapts to the available width, and panels stay intact. Panels flow down each column, so differing heights do not leave gaps between shared grid rows. Collapsing a panel can rebalance the columns.
 
-Every numeric setting supports a typed input between horizontal **− / +** buttons. Sliders remain available outside super-compact mode. Valid typed values apply immediately. Enter or leaving the input clamps a draft to the current range and rounds it to the permitted step. Empty or invalid entries revert to the applied value; Escape restores that value. Sliders update continuously. Construction-style selectors have **< / >** buttons around a styled dropdown, and toggles have the same arrows around an **On / Off** button. Individual resets, including Reset section, are removed; **Reset all** remains.
+Selected tabs, deck choices, car/type buttons and enabled toggles use the standard Button's default variant. Unselected controls retain their outline or ghost variant.
 
-Each number input has horizontal decrement/increment buttons and supports the Up/Down arrow keys. Each action changes the value by that setting's step, rounds editable drafts and clamps to current limits. Buttons are disabled at the corresponding limit or when the field is disabled. These controls remain available in super-compact mode.
+Dark mode toggles the bundled light/dark UI tokens and matching diagram palettes. Diagram colors use `--diagram-*` variables for outlines, backgrounds, seats, cabins, occupied areas, stairs, hatching and selection/focus highlights. The standalone preference is saved under `train-designer-theme`, separate from design presets, and initially follows the system preference. Embedded `<App standalone={false} />` inherits the host theme and does not alter its theme class or save a preference. Standalone theme changes restore the previous host attributes on unmount.
 
-Each parameter definition may specify an optional `coarseStep` increment. Hold **Shift** while clicking **− / +**, using Up/Down in a number input, or pressing an arrow key on a slider to use it. If omitted, Shift uses the regular `step`. Coarse increments still snap to the regular step and obey dynamic bounds; typed values and slider dragging retain their normal precision. Configure these increments in `PARAMETERS` in `src/config.ts`, for example `step: 0.1, coarseStep: 1` for car length. They are UI metadata and are not saved in design presets.
+Valid typed values apply immediately. Blur or Enter rounds and clamps drafts; invalid/blank drafts revert, and Escape restores the applied value. ArrowUp/ArrowDown adjust numbers. Shift uses the optional `coarseStep`, falling back to the normal step. Dynamic limits do not change the parameter's underlying step grid; exact feasibility boundaries remain valid.
 
-Panel subtitles, field descriptions and range/step details are available through focusable tooltip buttons beside headings and labels, including in super-compact mode. Tooltips use the supplied game UI components. Dropdown item lists share the Construction UI’s rounded popup, compact highlighted rows and selected-item checkmark. Lists support keyboard navigation, selection, dismissal and focus restoration.
+## Data model
 
-**Super-compact** mode removes sliders and reduces panel spacing. Typed inputs, arrow controls, tooltips, selectors, toggles and **Reset all** remain usable. This is a view preference and is not included in design presets.
+Strict TypeScript contracts in `src/design.ts` distinguish:
 
-**Reset all** restores the default design and standing/gangway options. It retains the current compact-mode preference, collapsed panels and saved presets.
+- `Design.globals`: shared physical, interior, performance and cost settings.
+- `Design.carTypes`: reusable type definitions, each with a stable ID, name, length, symmetry, deck mode/offsets, external-height policy, two ends, door groups and seating settings.
+- `Design.cars`: ordered instances referencing type IDs, with independent orientation.
+- `Design.defaultTypeId`: the type assigned to newly inserted instances.
 
-## Configuration and ranges
+Editing a type changes every occurrence. Types can be added from the default, duplicated, renamed and deleted. Only unused, non-default types can be deleted. At least one type and instance remain. Changing an instance's type preserves its identity.
 
-Keep ranges, defaults and fixed modelling assumptions in [`src/config.ts`](../src/config.ts), separate from geometry and capacity calculations in [`src/model.ts`](../src/model.ts). Distances are in metres unless stated otherwise. The following are the current static ranges; geometry can impose tighter limits.
+The Sets tab provides insertion points at both ends and between instances, confirmed instance deletion, drag-and-drop ordering, Move left/right buttons and reversal. Its view selector offers Simplified, Side-on, Top-down and Both. A separate scale selector offers Fit all and Standard size. Fit all sizes every preview into the available width without horizontal scrolling. Standard size uses lengths proportional to each car's configured length and supports horizontal scrolling, including via the mouse wheel, for every view.
 
-The data layer uses strict TypeScript. Shared contracts in [`src/types.ts`](../src/types.ts) describe global configuration, section settings, seating types, geometry, calculated capacity, view options and versioned presets. The configuration, geometry model, preset validation/storage and editor/preset state hooks are checked together. JSON input remains `unknown` until runtime validation succeeds; TypeScript does not replace file validation. Presentation components remain JSX.
+Clicking away from a car instance and its controls deselects the instance while retaining the selected type. With no instance selected, instance actions are disabled and clicking a car type selects it for editing without changing the set. With an instance selected, clicking a type assigns it to that instance. A car type always remains selected, including unused types. Standing and interior floor areas appear in per-car statistics rather than the main sidebar.
 
-| Setting / JSON key                            | Range                                 | Step   | Default         |
-| --------------------------------------------- | ------------------------------------- | ------ | --------------- |
-| Car length / `length`                         | 12–30 m                               | 0.1 m  | 20 m            |
-| Car width / `width`                           | 2.2–3.6 m                             | 0.05 m | 2.8 m           |
-| External height / `height`                    | 2.8–4.5 m                             | 0.05 m | 3.6 m           |
-| Doors per side / `doorCount`                  | 2–6                                   | 1      | 3               |
-| End door offset / `doorOffset`                | 0.5–3 m                               | 0.05 m | 1.5 m           |
-| Door width / `doorWidth`                      | 0.8–2 m                               | 0.05 m | 1.4 m           |
-| Seat width / `seatWidth`                      | 0.4–0.6 m                             | 0.01 m | 0.45 m          |
-| Seat pitch / `seatPitch`                      | 0.65–1.2 m                            | 0.01 m | 0.8 m           |
-| Minimum aisle width / `aisleWidth`            | 0.4–1.2 m                             | 0.05 m | 0.6 m           |
-| Standing density / `standingDensity`          | 3–8 passengers/m²                     | 1      | 4 passengers/m² |
-| End occupied length / `endLength`             | 0–2.9 m, capped at the nearest door   | 0.05 m | 0 m             |
-| Gangway width / `gangwayWidth`                | 0.5–2.4 m, capped at interior width   | 0.05 m | 1 m             |
-| Seats per row, per section / `seatsPerRow`    | 1–3, limited by opposite layout       | 1      | 2               |
-| Occupied width, per section / `occupiedWidth` | 0.3–2.4 m, limited by opposite layout | 0.05 m | 0.8 m           |
+For a multi-car set, a type with exactly one driving end is automatically oriented outward at endpoint positions. Normalization runs after sequence changes, assignment, copying and driving-end edits, and only flips when needed. Interior instances, single-car sets, types with no driving ends and types with two driving ends retain their chosen orientation.
 
-External height affects only the graphic. Interior length and width exclude 100 mm walls at both ends and both sides.
+The Cars navigator highlights every occurrence of the selected type. Its controls edit the canonical type, independent of instance orientation. Type-to-type copying replaces geometry/settings while preserving the destination ID/name and all instances.
 
-### Doors
+## Parameters and constants
 
-Doors are paired across the car and evenly spaced along its length. The offset measures from the external car end to the nearest edge of the end door; the same offset applies at both ends.
+Editor metadata is in `src/design-config.ts`. Every numeric parameter has a label, unit, bounds, step, default and optional coarse increment. The reusable seat solver retains its assumptions in `src/config.ts`.
 
-Door count, width and offset limits adapt to available length, retaining at least 300 mm between adjacent openings. Reducing car length may reduce door offset or width. End occupied length is clamped when door geometry changes.
+Key defaults:
 
-## Seating sections and asymmetric layouts
+| Parameter                                 | Default                   |
+| ----------------------------------------- | ------------------------- |
+| Width                                     | 2.8 m                     |
+| Car length, including gap                 | 20 m                      |
+| Inter-car gap                             | 0.3 m                     |
+| Maximum external height                   | 5.5 m                     |
+| Mid floor elevation                       | 1.1 m above rail          |
+| Lower floor elevation                     | Unset; 0.35 m when needed |
+| Cabin internal height                     | 2.1 m                     |
+| Gauge                                     | 1.435 m                   |
+| Doors per side on the initial uniform car | 3                         |
+| Door width                                | 1.4 m                     |
+| Minimum aisle width                       | 0.6 m                     |
+| Gangway width                             | 1 m                       |
+| Seat width / pitch                        | 0.45 m / 0.8 m            |
+| Standing density                          | 4 passengers/m²           |
+| Sets per train                            | 1–3                       |
 
-A **bay** is the longitudinal space between two doors, or between an end door and the separate fixed end area (the inside end wall when end occupied length is zero). Each bay has two independently configurable seating sections: **A** at the top of the plan and **B** at the bottom. Labels are A1/B1, A2/B2, and so on. There are `2 × (doorCount + 1)` sections. The bay's selection bounds and attached aisle cover only this longitudinal space, excluding door vestibules and the entire end areas.
+Car lengths range from 3–40 m, subject to deck feasibility. Door counts allow zero and are limited by their floor section. Standing density ranges from 3–8 passengers/m². Seat dimensions and aisle limits retain the earlier prototype's ranges.
 
-Click a section to select and edit it. Sections also support Tab navigation and Enter/Space selection. Their arrangement is uniform within the available length; seats or complete seating modules must fit in that length.
+Geometric assumptions include 100 mm walls, 150 mm deck/floor/roof thicknesses, minimum cabin headroom of 1.8 m, minimum end/middle deck spans of 1 m, and a minimum clear lower/upper segment of 1 m. Stair run is the height difference divided by 0.8, with a minimum 0.6 m run. These are prototype constants, editable separately from geometry.
 
-Click outside seating sections and their configuration panel to deselect. This clears the highlight and cancels copy mode without changing the layout. The **Seating section** panel then shows **No section selected** and a prompt to choose a section, with editing and copy controls hidden. Clicking controls or headings within that panel preserves selection. Global configuration changes preserve an empty selection; clicking or keyboard-selecting a section restores its editor. Panel collapse state is retained.
+Seat depth is 0.5 m, exposed seat-edge clearance is 0.25 m, and box seating has a 0.6 m facing-seat gap.
 
-| Section type / JSON value                 | Behaviour                                                                                                                                 |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Empty / `empty`                           | No seating or fixtures; floor remains available for standing.                                                                             |
-| Occupied / `occupied`                     | A fixture such as a toilet, with a configurable width measured inward from that side wall. Its footprint is excluded from standing space. |
-| Longitudinal / `longitudinal`             | Seats run along the side wall, facing inward. Seat count depends on available length and seat width.                                      |
-| Transverse, same direction / `transverse` | Successive rows face the same direction. Seats per row are configured independently on each side; seat pitch determines row spacing.      |
-| Transverse, box / `box`                   | Complete pairs of facing rows. Seats per row are independently configurable on each side; facing-seat spacing is a fixed assumption.      |
-
-Default sections use longitudinal seating. Door-count changes preserve settings by bay number and side; newly added sections use defaults.
-
-### Copying
-
-- **Copy from another section:** select the destination, activate the action, then click the source. The destination remains selected. Copy mode can be cancelled.
-- **Copy to other side:** apply the selected configuration to the opposite side of the same bay.
-- **Copy to all:** apply the selected configuration to every seating section.
-
-Copies include section type, seats per row and occupied width. Seat counts and occupied widths adapt to destination constraints. They do not copy global settings or fixed end areas.
-
-### Aisle limits and automatic offsets
-
-**Minimum aisle width is global**, shared by all bays. It constrains the combination of seating and occupied fixtures on opposite sides. Its upper limit also adapts to car and seat widths, leaving room for at least one seat on each side.
-
-Each bay's aisle offset and A/B selection boundary are calculated independently from the widths required by its two layouts. The boundary also accommodates reserved longitudinal seat clearance. It need not be at the car centre, and neighbouring bays may have different offsets. There is no manual offset control and no aisle guide drawn in the plan.
-
-For example, a 3.2 m car with 450 mm seats and a 600 mm minimum aisle can support two transverse seats per row on side A and three on side B. Its offset adjusts automatically; another bay can remain a centred 2–2 layout.
-
-Changing car width, seat width, aisle width or a section's arrangement may reduce seat counts or occupied widths to keep the pair feasible. The edited side is retained where possible. Available width on an empty opposite side can be used by the selected layout.
-
-### Seat assumptions
-
-The current fixed assumptions in `src/config.ts` are:
-
-- Seat depth: 500 mm.
-- Seat-edge clearance: `ASSUMPTIONS.seatEdgeClearance`, currently 250 mm. Reserve it toward the aisle beyond longitudinal seat edges and in front of the leading forward-facing row of same-direction transverse seating. This space is excluded from standing area.
-- Transverse same-direction rows: use the global seat pitch and reserve the space between rows within the seating bank. Apply the extra seat-edge clearance once per bank, beyond the leading row (the rightmost row in the plan). Fit and centre the complete bank, including that clearance, within its bay; omit rows when there is insufficient room. Box rows use their facing-seat gap without this additional clearance.
-- Transverse box rows: **600 mm between facing seat edges**, set by `ASSUMPTIONS.boxGap`. Global seat pitch does not apply to box seating.
-
-Seat rows and longitudinal banks are **centred** within their available longitudinal length. Unused length remains available for standing.
-
-## Shared car-end areas and gangways
-
-One **Car ends** panel controls both ends together: occupied length, gangway width and **Show gangways**. Each end is a separate `[occupied | aisle | occupied]` region across the car, with a centered aisle independent of the adjacent seating bay's automatic offset.
-
-Occupied length is measured from the inside end wall toward the nearest door. It can be zero, which removes the fixed end blocks, or extend to the door edge. It cannot extend into a door opening.
-
-At each end, reserve a **clear central passage** with width:
+## Length and height conventions
 
 ```text
-clear passage width = max(gangway width, minimum aisle width)
+physical body length = configured car length − inter-car gap
+set length           = sum(configured length for every instance)
+train length         = set length × number of sets
 ```
 
-Center this passage on the car's transverse midpoint and keep it inside the interior walls. The **fixed occupied areas are equal side strips between the passage and the side walls**, not a rectangle in the middle. Their combined width is interior width minus clear passage width. The passage remains unoccupied floor; the strips remain occupied regardless of whether gangways are shown.
+Offsets measured from car ends use the physical body end. Occupied end length measures usable footprint inward from the inside wall. Floor spans exclude outside end walls.
 
-The whole end region, including its clear passage, has no seating-section selection or copy action. Both sides of the adjacent seating bay stop at the end-region edge, even when the passage is wide enough that no occupied strip intersects a seat. Seat placement, bay standing statistics, labels and selection bounds use this shorter bay length. If an end region extends all the way to its door, the adjacent bay has zero length, no seats and no click targets; its configuration is retained.
+Mid and optional lower floor elevations are train-wide, editable in Physical and directly through Cars. Active modes that need a lower floor initialize its default and retain a value. One global floor-to-ceiling cabin height applies to every deck and type.
 
-Include the side blocks in excluded-area and passenger calculations, counting overlapping exclusion footprints only once. Count the clear end passage as standing floor separately from seating bays, like a door vestibule. Changing an adjacent seating layout may offset that bay's aisle but must not move the end passage or gangway.
+Floor elevations specify interior walking surfaces. The external body outline extends one floor thickness below the lowest interior floor in front and side views: external floor elevation equals interior floor elevation minus the configured floor thickness (currently 150 mm). Interior floor lines, cabin heights, doors and capacity calculations retain their original elevations.
 
-When **Show gangways** is enabled, draw centered openings with short extensions at both car ends using the configured gangway width. The toggle affects the graphic only; it does not change floor area, fixed occupancy or passenger capacity. Gangways are hidden by default.
+Wheel core diameter is `0.75 × (mid floor height − floor thickness)`, using the physical underside at the mid floor regardless of deck mode. Core radius is half that diameter. Core cylinders touch the top of rail, with their axles one core radius above it. Side views show only the core's circular footprint. The front view adds visual flanges projecting 0.08 m beyond the core radius; these do not affect wheel measurements or the rail-height reference.
 
-## Standing space and passenger capacity
-
-Standing-space hatch spacing varies linearly with configured density: 0.2 m at minimum density and 0.1 m at maximum density. Higher density produces tighter hatching.
-
-**Allow standing** and **Show standing space** are independent toggles, both enabled by default. Show standing space overlays the calculated usable standing floor in the plan. Hiding the overlay does not change capacity. Disabling standing sets available standing area and standing passenger capacity to zero while retaining seated capacity.
-
-Calculate:
+For stacked decks:
 
 ```text
-interior floor area = (car length − 2 × wall thickness)
-                    × (car width − 2 × wall thickness)
-excluded area       = union of seating footprints, reserved seat clearances,
-                      occupied-section footprints and fixed end side strips
-standing area       = interior floor area − excluded area
-standing passengers = floor(standing area × standing density)
-total passengers    = seat count + standing passengers
+upper floor elevation = lower floor elevation + cabin height + deck thickness
+required external height = highest cabin ceiling elevation + roof thickness
 ```
 
-Standing area includes door vestibules, clear end passages and unused seating-section floor. Do not subtract a separate standard aisle strip. Exclusion overlaps are counted once, and area cannot be negative. Round standing passenger capacity down once over the entire car, including vestibules and end passages, rather than separately per section. Assume one seated passenger per seat.
+A uniform double-deck car's bottom floor uses the mid floor elevation over the wheels. Other lowered deck modes use the lower floor elevation. Types choose minimum, maximum or custom external height. Minimum encloses all cabins, maximum uses the train-wide height cap, and custom is bounded between them. Additional external height is unused space above ceilings and changes neither cabin height nor passenger capacity.
 
-## JSON presets
+## Deck allocation and constraints
 
-The presets toolbar supports:
+The six modes are:
 
-- Named **Save preset** / **Load preset** actions. Saving an existing name replaces it. Presets persist in this browser when local storage is available; otherwise they remain usable for the current session with a message to export them.
-- **Export JSON** to download a snapshot of the current design.
-- **Import JSON** to load a local file. Importing applies the design; saving it into the named browser list is a separate action.
+| Mode                     | Layout                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| Uniform                  | One continuous mid deck                                                        |
+| Low floor                | Lower center between end mid decks                                             |
+| One double-deck section  | One stacked lower/upper region between end mid decks                           |
+| Two double-deck sections | Two stacked regions separated by a mid deck, plus end mid decks                |
+| Uniform double deck      | Continuous lower/upper floors with two half-width stair regions                |
+| Through upper deck       | Continuous upper floor and a shorter lower region, with ends/gangways upstairs |
 
-Invalid JSON, unsupported versions and invalid setting types leave the current design unchanged. Valid numbers outside current ranges or conflicting layout dimensions are adjusted using the UI's constraints, with a message after loading. Geometry and statistics are rebuilt from settings.
+Lower and mid floors share the base plan. Upper floors are drawn above it with the same longitudinal alignment. The Cars view selector offers Side-on, Top-down and Both. The side profile shows floor elevations, cabin spaces, doors and stairs. Both renders the profile above the plan in one SVG so their longitudinal coordinates and scale stay aligned. Instance reversal mirrors both drawings. External space above ceilings stays visibly separate.
 
-The format uses `version: 1`, `name`, `config`, `sections` and `options`. `config` contains the global keys in the parameter table; per-section keys belong in `sections`. Section entries are ordered A1, B1, A2, B2, etc. If supplied, the array must contain exactly `2 × (doorCount + 1)` entries, each accepting `type`, `seatsPerRow` and `occupiedWidth`.
+Deck outlines use the same internal transition coordinates as seating, stairs and standing hatching. Only the physical car ends extend the outline to include the end wall; internal deck segments do not receive an extra wall allowance.
 
-`options` contains Boolean `standingAllowed`, `showStanding` and `showGangways`. Omitted settings use defaults. Super-compact mode, collapsed panels, selection state, copy mode and calculated geometry are not saved. Fixed assumptions such as wall thickness and box spacing come from the current configuration file.
+Transition offsets locate different-height regions; stair offsets locate stairwells in uniform double-deck mode. In a two-region layout, front start/end offsets are measured from the front physical end, and rear start/end offsets from the rear physical end. Symmetry reduces the number of independent controls.
 
-A minimal hand-written preset is:
+Allocate in this order:
 
-```json
-{
-  "version": 1,
-  "name": "Long metro car",
-  "config": { "length": 24, "doorCount": 4, "standingDensity": 5 }
-}
+1. Physical car length.
+2. Deck segments and stair runs.
+3. Doors within eligible floor regions.
+4. Occupied end regions.
+5. Remaining seating bays.
+
+Modes that cannot fit length or height are disabled with an explanation. Later edits preserve each type's mode, automatically adjusting dependent geometry in that order. If geometry still cannot fit, constrain the edited value. Shared edits consider all types. JSON loading normalizes dimensions to a feasible design.
+
+Stairs occupy lower/upper floor space. Mid-to-lower stairs span the width. Separate mid-to-lower and mid-to-upper stairs occupy complementary halves, with the remainder of each stair region reserved as occupied. Uniform double-deck and through-upper stairs reserve half the width, leaving the other half as standing floor. Seating bays stop at stair regions; stairs cannot host seats or doors.
+
+## Doors, ends and seating
+
+Each eligible continuous lower/mid floor region owns a door group. Doors are paired across the car width and evenly distributed between its offsets. Door width is global; count/offsets are per type and region. Stair-only regions and upper decks cannot receive doors.
+
+Zero-door regions retain an editable count input. A single centered door on a symmetric center-spanning region needs no offset control. Off-center regions retain a front offset for one door and independent front/rear offsets for multiple doors, even when the car is symmetric. Opposing regions of a symmetric car mirror door positions; edits on the rear region update only the corresponding front-region offset. Asymmetric single doors also use the front offset.
+
+Center doors translates the selected region's door group to the midpoint of its usable floor, excluding stairs. It preserves door count and spacing and respects longitudinal symmetry. The button is disabled for zero doors.
+
+Each end has configurable length, occupied/cab appearance, an aisle and a driving-end flag. The whole end is selectable. With an aisle, equal occupied side strips surround a centered passage using the configured gangway width, independently of the seating aisle width. Without an aisle, its full footprint is occupied. End regions cannot overlap, enter doors or cross floor transitions/stairs.
+
+Gangway rules are global and distinguish driving from non-driving ends. An enabled gangway automatically enables its end aisle. Gangways and enabled end passages use the same configured width, and are drawn at the appropriate end/deck. Changing this width updates occupied end strips and standing capacity.
+
+Seating bays have independent sides with empty, occupied, longitudinal, transverse or box arrangements. Occupied width is configurable. Seats per transverse row and facing direction are editable. Clicking outside the plan's selectable regions and associated configuration panels deselects and cancels copy mode. No section labels are displayed.
+
+Copy to other side targets only the section directly across the same bay; each bay retains its own index within its deck section. Copy to all and Copy from another section operate within the selected type. Copies adapt to width limits and respect active symmetry. The minimum aisle is shared; each bay's selection boundary follows the depths of its opposing layouts.
+
+Symmetry reflects front settings longitudinally while retaining their side of the aisle and reversing transverse facing. Rear edits update the corresponding front setting. A transverse bay spanning the car center uses mirrored half-banks. Switching asymmetric to symmetric asks for confirmation before replacing rear settings with front settings.
+
+Longitudinal banks and transverse modules are centered in their bays. Reserve seat-edge clearance inward from longitudinal seats and ahead of the leading same-direction transverse row. Box modules use their facing gap without that additional edge clearance.
+
+## Capacity, statistics and performance
+
+The Cars tab places a per-car statistics panel below the interior view and selected-section editor, above Car type parameters. Its key-value pairs flow through up to three responsive columns. It reports total doors on both sides, total/seated/standing passengers, total interior floor area and standing area for one car of the selected type, summed across all its decks.
+
+Standing floor is the sum across decks minus the union of seating/fixture/clearance/end/stair exclusions on each deck. Door vestibules and clear end passages remain standing space. Overlaps are subtracted once.
+
+```text
+standing passengers per car = floor(total usable standing area × density)
+total passengers per car    = seats + standing passengers
+set total                  = sum(each instance's car total)
 ```
 
-See [`presets/metro-2-3.json`](../presets/metro-2-3.json) for a complete asymmetric example. Older independent-end presets use End 1 values for the shared settings, falling back to End 2 when only that end was specified. Explicit shared keys (`endLength`, `gangwayWidth`, `showGangways`) take priority. Presets without end settings default to zero occupied length and hidden gangways.
+Round standing capacity once per physical car, across all its decks. Hiding standing hatching does not change capacity. Disabling standing sets standing area/capacity to zero. Hatch spacing varies from 0.2 m at minimum density to 0.1 m at maximum density.
 
-## Running and checking the prototype
+Standing hatching is drawn directly over free floor rectangles after subtracting seats, clearances and fixtures. It does not use mutable SVG masks, avoiding stale exclusion gaps when both sides of a bay are changed to Empty (standing). Overlapping exclusions are subtracted only once.
 
-Run `npm install` once, then `npm run dev` from the project root and open `http://127.0.0.1:5173`. The development server compiles JSX and TypeScript locally with esbuild, using the same transformation as application tests. Run `npm run typecheck` for strict TypeScript checks, `npm test` for application, geometry and preset checks, and `npm run test:ui` for the supplied UI component checks. Run `npm run build` to type-check and create a static, offline-capable app in `dist/`, and `npm run preview` to serve that output locally. TypeScript and React typings are development dependencies; the bundled browser runtime is unchanged.
+Additive sidebar values show per-car averages and, for multi-car sets, totals in parentheses, followed by minimum–maximum train totals. Count averages may be fractional. Operating costs add the fixed per-train hourly amount once. The Cars per set tooltip explains the game's per-car averaging limitation.
 
-This remains a geometric browser prototype. The live design is held in memory until explicitly saved or exported; it is not integrated with the game or its passenger simulation.
+Performance uses the game reference's acceleration curve branches, 0.05 m/s² curve floor, 0.3 m/s³ acceleration jerk, 0.5 s simulation ticks and 0.01 m/s speed tolerance. Speed/acceleration graphs share a time axis, with pointer and keyboard inspection. Maximum speed and transition-speed inputs are in km/h; calculations use m/s. Purchase and operating costs are manually entered, with infrastructure costs omitted.
+
+## Presets and checks
+
+Presets are `{version: 2, name, invalid, design}`. Save/load/import/export preserve globals, type definitions, ordered instances and the default type. Geometry is rebuilt and `invalid` is recalculated. Old preset versions are unsupported. Saved designs use a new browser-storage key, `train-designer-presets-v2`.
+
+Missing settings use defaults. Invalid JSON, non-finite/wrong setting types, unknown enums, duplicate IDs and missing type references are rejected before replacing the design. Finite out-of-range values are constrained, with feedback. Saving a name replaces it; import applies without implicitly adding to the named library. View selections, copy mode, panel state and chart inspection are not saved.
+
+Run `npm test`, `npm run typecheck`, `npm run test:ui` and `npm run build`. The tests cover the seating solver, all deck modes, constraints, symmetry, occupancy, orientation, aggregation, numeric controls, editing state and JSON validation/storage. The browser app remains a geometric prototype, with no game integration.

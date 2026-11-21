@@ -23,7 +23,7 @@ export const PARAMETERS = {
     default: 1.5,
     unit: "m",
   },
-  doorWidth: { label: "Door width", min: 0.8, max: 2, step: 0.05, coarseStep: 0.25, default: 1.4, unit: "m" },
+  doorWidth: { label: "Door width", min: 0.8, max: 2, step: 0.05, coarseStep: 0.2, default: 1.4, unit: "m" },
   endLength: {
     label: "End occupied length",
     min: 0,

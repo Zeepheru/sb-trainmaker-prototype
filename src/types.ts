@@ -1,4 +1,5 @@
 /** Distances are in metres; areas are in square metres. */
+/** Input to the reusable single-floor seating engine; Design holds editor state. */
 export interface TrainConfig {
   length: number;
   width: number;
@@ -22,6 +23,7 @@ export interface SectionConfig {
   type: SeatingType;
   seatsPerRow: number;
   occupiedWidth: number;
+  direction?: "left" | "right";
 }
 
 export type ParameterName = keyof TrainConfig | "seatsPerRow" | "occupiedWidth";
@@ -125,17 +127,4 @@ export interface Layout {
   standingArea: number;
   standingPassengers: number;
   totalPassengers: number;
-}
-
-export interface Preset {
-  version: 1;
-  name: string;
-  config: TrainConfig;
-  sections: SectionConfig[];
-  options: LayoutOptions;
-}
-
-export interface ValidatedPreset {
-  preset: Preset;
-  adjusted: boolean;
 }

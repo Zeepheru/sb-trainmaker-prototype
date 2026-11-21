@@ -165,6 +165,33 @@ export function resolveBay(
     offset: center - c.width / 2,
   };
 }
+// Partition available floor space without overlaps, including when exclusions
+// overlap each other or extend beyond the floor boundary.
+export function subtractRectangles(
+  floors: readonly Rectangle[],
+  exclusions: readonly Rectangle[],
+): Rectangle[] {
+  return exclusions.reduce<Rectangle[]>(
+    (spaces, exclusion) => {
+      if (exclusion.width <= EPS || exclusion.height <= EPS) return spaces;
+      return spaces.flatMap((space) => {
+        const left = Math.max(space.x, exclusion.x);
+        const top = Math.max(space.y, exclusion.y);
+        const right = Math.min(space.x + space.width, exclusion.x + exclusion.width);
+        const bottom = Math.min(space.y + space.height, exclusion.y + exclusion.height);
+        if (right - left <= EPS || bottom - top <= EPS) return [space];
+        return [
+          { x: space.x, y: space.y, width: left - space.x, height: space.height },
+          { x: right, y: space.y, width: space.x + space.width - right, height: space.height },
+          { x: left, y: space.y, width: right - left, height: top - space.y },
+          { x: left, y: bottom, width: right - left, height: space.y + space.height - bottom },
+        ].filter((rect) => rect.width > EPS && rect.height > EPS);
+      });
+    },
+    floors.filter((rect) => rect.width > EPS && rect.height > EPS),
+  );
+}
+
 // Count the union of exclusion footprints so any overlapping reserved
 // clearances are deducted only once from standing space.
 export function rectangleUnionArea(rectangles: readonly Rectangle[]): number {
@@ -300,8 +327,9 @@ export function calculate(
             ? modules * moduleLength
             : (modules - 1) * c.seatPitch + A.seatDepth + edgeClearance;
       const x = usableStart + (usableLength - used) / 2;
+      const reverse = config.type === "transverse" && config.direction === "left";
       for (let row = 0; row < modules; row++) {
-        addRow(x + row * moduleLength, count, "right");
+        addRow(x + (reverse ? edgeClearance : 0) + row * moduleLength, count, reverse ? "left" : "right");
         if (config.type === "box") addRow(x + row * moduleLength + A.seatDepth + A.boxGap, count, "left");
       }
       if (used > 0) {
