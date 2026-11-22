@@ -36,6 +36,7 @@ function carType(value: unknown, index: number): CarType {
   const raw = object(value, "carTypes[" + index + "]"),
     base = newCarType("type-" + (index + 1), "Car type " + (index + 1));
   const t: CarType = {
+    cabinHeights: base.cabinHeights,
     id: str(raw.id, base.id, "id"),
     name: str(raw.name, base.name, "name"),
     length: num(raw.length, base.length, "length"),
@@ -48,6 +49,16 @@ function carType(value: unknown, index: number): CarType {
     doors: { ...base.doors },
     sections: {},
   };
+  if (raw.cabinHeights !== undefined) {
+    const heights = object(raw.cabinHeights, "cabinHeights");
+    for (const level of ["lower", "upper"] as const) {
+      const entry = object(heights[level], `cabinHeights.${level}`);
+      t.cabinHeights[level] = {
+        enabled: bool(entry.enabled, false, `${level} height override`),
+        value: entry.value === null ? null : num(entry.value, DEFAULT_GLOBALS.cabinHeight, `${level} cabin height`),
+      };
+    }
+  }
   if (raw.offsets !== undefined) {
     if (!Array.isArray(raw.offsets) || raw.offsets.length !== 4)
       throw Error("offsets must contain four numbers.");

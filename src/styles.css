@@ -584,6 +584,25 @@ summary:focus-visible {
 .stats-sidebar .stat dt {
   align-self: start;
 }
+.stats-sidebar .sidebar-stat-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.sidebar-stat-value > span {
+  grid-area: 1 / 1;
+}
+.sidebar-stat-measurement {
+  visibility: hidden;
+  width: max-content;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+.sidebar-stat-text {
+  min-width: 0;
+  white-space: pre-line;
+}
 .front-view {
   display: block;
   margin: 0 auto 12px;
@@ -787,4 +806,24 @@ summary:focus-visible {
   .stats-sidebar .stat dd {
     max-width: none;
   }
+}
+
+.icon-button-tooltip {
+  display: inline-flex;
+}
+
+.hint-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.hide-number-arrows .control-arrow { visibility: hidden; }
+
+.override-field .field-heading { gap: 6px; }
+.override-field .field-subtitle { height: auto; min-height: 10px; }
+
+@media (max-width: 360px) {
+  .override-field .field-heading { flex-wrap: wrap; }
+  .override-field .field-label { flex-basis: calc(100% - 42px); }
+  .override-field .number-control { margin-left: auto; }
 }

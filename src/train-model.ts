@@ -27,24 +27,26 @@ const round = (n: number) => Number(n.toFixed(6));
 export const lowFloor = (g: GlobalConfig) => g.lowerFloorHeight ?? P.lowerFloorHeight.default;
 export const lowerElevation = (g: GlobalConfig, mode: DeckMode) =>
   mode === "double-uniform" ? g.midFloorHeight : lowFloor(g);
-export const upperElevation = (g: GlobalConfig, mode: DeckMode) =>
-  lowerElevation(g, mode) + g.cabinHeight + A.deck;
-const isDouble = (mode: DeckMode) => mode !== "uniform" && mode !== "low";
-export function minimumHeight(g: GlobalConfig, mode: DeckMode): number {
-  return round(
-    Math.max(
-      mode === "upper-through" ? 0 : g.midFloorHeight,
-      isDouble(mode) ? upperElevation(g, mode) : mode === "low" ? lowFloor(g) : g.midFloorHeight,
-    ) +
-      g.cabinHeight +
-      A.roof,
-  );
+export function cabinHeight(g: GlobalConfig, level: DeckLevel, t?: CarType): number {
+  const override = level === "mid" ? undefined : t?.cabinHeights[level];
+  return override?.enabled ? (override.value ?? g.cabinHeight) : g.cabinHeight;
+}
+export const upperElevation = (g: GlobalConfig, mode: DeckMode, t?: CarType) =>
+  lowerElevation(g, mode) + cabinHeight(g, "lower", t) + A.deck;
+export const isDouble = (mode: DeckMode) => mode !== "uniform" && mode !== "low";
+export function minimumHeight(g: GlobalConfig, mode: DeckMode, t?: CarType): number {
+  const midCeiling = mode === "upper-through" || mode === "double-uniform"
+    ? 0 : g.midFloorHeight + g.cabinHeight;
+  const mainCeiling = isDouble(mode)
+    ? upperElevation(g, mode, t) + cabinHeight(g, "upper", t)
+    : (mode === "low" ? lowFloor(g) : g.midFloorHeight) + g.cabinHeight;
+  return round(Math.max(midCeiling, mainCeiling) + A.roof);
 }
 const stairRun = (height: number) => Math.max(A.minStairRun, Math.abs(height) / A.stairSlope);
-function runs(g: GlobalConfig, mode: DeckMode) {
+function runs(g: GlobalConfig, mode: DeckMode, t?: CarType) {
   const down = stairRun(g.midFloorHeight - lowFloor(g));
-  const up = stairRun(upperElevation(g, mode) - g.midFloorHeight);
-  const through = stairRun(g.cabinHeight + A.deck);
+  const up = stairRun(upperElevation(g, mode, t) - g.midFloorHeight);
+  const through = stairRun(cabinHeight(g, "lower", t) + A.deck);
   return {
     down,
     up,
@@ -57,8 +59,8 @@ function runs(g: GlobalConfig, mode: DeckMode) {
           : Math.max(down, up),
   };
 }
-export function minimumBodyLength(g: GlobalConfig, mode: DeckMode): number {
-  const r = runs(g, mode).max;
+export function minimumBodyLength(g: GlobalConfig, mode: DeckMode, t?: CarType): number {
+  const r = runs(g, mode, t).max;
   return round(
     mode === "uniform"
       ? P.length.min - g.interCarGap
@@ -68,9 +70,9 @@ export function minimumBodyLength(g: GlobalConfig, mode: DeckMode): number {
   );
 }
 export function modeUnavailable(g: GlobalConfig, t: CarType, mode: DeckMode): string {
-  if (minimumHeight(g, mode) > g.maxHeight + EPS)
-    return `Requires at least ${minimumHeight(g, mode).toFixed(2)} m external height.`;
-  const length = minimumBodyLength(g, mode) + g.interCarGap;
+  if (minimumHeight(g, mode, t) > g.maxHeight + EPS)
+    return `Requires at least ${minimumHeight(g, mode, t).toFixed(2)} m external height.`;
+  const length = minimumBodyLength(g, mode, t) + g.interCarGap;
   return t.length < length - EPS
     ? `Requires at least ${length.toFixed(2)} m car length including the gap.`
     : "";
@@ -81,7 +83,7 @@ function deckGeometry(
 ): { decks: DeckSpan[]; stairs: Stair[]; blocked: (Rectangle & { level: DeckLevel })[] } {
   const L = t.length - g.interCarGap,
     w = g.width - 2 * A.wall,
-    r = runs(g, t.mode);
+    r = runs(g, t.mode, t);
   const decks: DeckSpan[] = [],
     stairs: Stair[] = [],
     blocked: (Rectangle & { level: DeckLevel })[] = [];
@@ -91,6 +93,7 @@ function deckGeometry(
       decks.push({
         id: `${level}-${counts[level]++}`,
         level,
+        cabinHeight: isDouble(t.mode) ? cabinHeight(g, level, t) : g.cabinHeight,
         start,
         end,
         elevation:
@@ -98,7 +101,7 @@ function deckGeometry(
             ? g.midFloorHeight
             : level === "lower"
               ? lowerElevation(g, t.mode)
-              : upperElevation(g, t.mode),
+              : upperElevation(g, t.mode, t),
       });
   };
   const stair = (
@@ -125,7 +128,7 @@ function deckGeometry(
         t.mode === "double-uniform" || t.mode === "upper-through"
           ? level === "upper"
             ? lowerElevation(g, t.mode)
-            : upperElevation(g, t.mode)
+            : upperElevation(g, t.mode, t)
           : g.midFloorHeight,
     });
     blocked.push({ level, x, y, width: run, height });
@@ -185,7 +188,7 @@ function deckGeometry(
 }
 function normalizedOffsets(g: GlobalConfig, t: CarType): number[] {
   const L = t.length - g.interCarGap,
-    r = runs(g, t.mode).max;
+    r = runs(g, t.mode, t).max;
   const values = [0, 1, 2, 3].map((i) => (Number.isFinite(t.offsets[i]) ? t.offsets[i] : 2));
   if (t.mode === "uniform") return values;
   const min = A.minEndDeck + A.wall;
@@ -236,7 +239,7 @@ export function calculateCar(g: GlobalConfig, t: CarType, preferredKey?: string)
   const physicalLength = t.length - g.interCarGap,
     iw = g.width - 2 * A.wall;
   const { decks, stairs, blocked } = deckGeometry(g, t);
-  const minHeight = minimumHeight(g, t.mode);
+  const minHeight = minimumHeight(g, t.mode, t);
   const height =
     t.heightMode === "minimum"
       ? minHeight
@@ -534,12 +537,22 @@ export function normalizeDesign(input: Design): Design {
   if (!design.carTypes.length) design.carTypes.push(newCarType());
   if (!design.carTypes.some((t) => t.id === design.defaultTypeId))
     design.defaultTypeId = design.carTypes[0].id;
-  g.maxHeight = Math.max(g.maxHeight, ...design.carTypes.map((t) => minimumHeight(g, t.mode)));
+  for (const t of design.carTypes) {
+    for (const level of ["lower", "upper"] as const) {
+      const entry = t.cabinHeights[level];
+      if (entry.enabled && entry.value === null) entry.value = g.cabinHeight;
+      if (entry.value !== null) entry.value = round(clamp(
+        P.cabinHeight.min + Math.round((entry.value - P.cabinHeight.min) / P.cabinHeight.step) * P.cabinHeight.step,
+        P.cabinHeight.min, P.cabinHeight.max,
+      ));
+    }
+  }
+  g.maxHeight = Math.max(g.maxHeight, ...design.carTypes.map((t) => minimumHeight(g, t.mode, t)));
   for (const t of design.carTypes) {
     t.length = round(
       Math.max(
         clamp(Math.round(t.length / P.length.step) * P.length.step, P.length.min, P.length.max),
-        minimumBodyLength(g, t.mode) + g.interCarGap,
+        minimumBodyLength(g, t.mode, t) + g.interCarGap,
       ),
     );
     t.offsets = normalizedOffsets(g, t);
@@ -579,8 +592,8 @@ export function editGlobal(
   const feasible = (g: GlobalConfig) =>
     before.carTypes.every(
       (t) =>
-        minimumHeight(g, t.mode) <= g.maxHeight + EPS &&
-        minimumBodyLength(g, t.mode) <= t.length - g.interCarGap + EPS,
+        minimumHeight(g, t.mode, t) <= g.maxHeight + EPS &&
+        minimumBodyLength(g, t.mode, t) <= t.length - g.interCarGap + EPS,
     );
   const next = structuredClone(before);
   (next.globals as unknown as Record<string, unknown>)[key] = value;
@@ -606,7 +619,18 @@ export function editCarType(before: Design, id: string, patch: Partial<CarType>)
   const next = structuredClone(before),
     t = next.carTypes.find((t) => t.id === id)!;
   if (patch.mode && modeUnavailable(next.globals, { ...t, ...patch }, patch.mode)) return before;
-  Object.assign(t, patch);
+  Object.assign(t, structuredClone(patch));
+  if (patch.cabinHeights) {
+    for (const level of ["lower", "upper"] as const) {
+      const entry = t.cabinHeights[level];
+      const previous = before.carTypes.find((c) => c.id === id)!.cabinHeights[level];
+      if (entry.enabled && (entry.value === null || entry.value !== previous.value || !previous.enabled)) {
+        entry.value = clamp(entry.value ?? next.globals.cabinHeight, P.cabinHeight.min,
+          cabinHeightLimit(next.globals, t, level).max);
+      }
+    }
+    if (!carFits(next.globals, t)) return before;
+  }
   return normalizeDesign(next);
 }
 export function editSection(
@@ -659,4 +683,42 @@ export function setStatistics(design: Design) {
     doors: design.cars.reduce((n, c) => n + layouts[c.typeId].doors.length, 0),
     layouts,
   };
+}
+
+function carFits(g: GlobalConfig, t: CarType): boolean {
+  return minimumHeight(g, t.mode, t) <= g.maxHeight + EPS &&
+    minimumBodyLength(g, t.mode, t) <= t.length - g.interCarGap + EPS;
+}
+export function cabinHeightLimit(g: GlobalConfig, t: CarType, level: "lower" | "upper") {
+  const candidate = structuredClone(t);
+  const entry = candidate.cabinHeights[level];
+  entry.enabled = true;
+  // Search on the field's actual step grid, so every offered value is feasible.
+  let lo = -1, hi = Math.round((P.cabinHeight.max - P.cabinHeight.min) / P.cabinHeight.step) + 1;
+  while (hi - lo > 1) {
+    const index = Math.floor((lo + hi) / 2);
+    entry.value = round(P.cabinHeight.min + index * P.cabinHeight.step);
+    if (carFits(g, candidate)) lo = index;
+    else hi = index;
+  }
+  const max = round(P.cabinHeight.min + Math.max(0, lo) * P.cabinHeight.step);
+  entry.value = round(max + P.cabinHeight.step);
+  const reason = max >= P.cabinHeight.max ? "" :
+    minimumHeight(g, t.mode, candidate) > g.maxHeight + EPS
+      ? `Limited by maximum external height for ${t.name}.`
+      : `Limited by stair space in ${t.name}.`;
+  const inherited = structuredClone(t);
+  inherited.cabinHeights[level].enabled = false;
+  return { max, reason, canInherit: carFits(g, inherited) };
+}
+
+export function defaultCabinHeightLimit(design: Design) {
+  const max = editGlobal(design, "cabinHeight", P.cabinHeight.max).globals.cabinHeight;
+  const g = { ...design.globals, cabinHeight: max + P.cabinHeight.step };
+  const limiting = design.carTypes.find((t) => !carFits(g, t));
+  const reason = !limiting || max >= P.cabinHeight.max ? "" :
+    minimumHeight(g, limiting.mode, limiting) > g.maxHeight + EPS
+      ? `Limited by maximum external height for ${limiting.name}.`
+      : `Limited by stair space in ${limiting.name}.`;
+  return { max, reason };
 }

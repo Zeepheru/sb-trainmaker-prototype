@@ -5,7 +5,7 @@ import { App } from "../src/app.jsx";
 import { useDesigner } from "../src/hooks/use-designer.ts";
 import { usePresets } from "../src/hooks/use-presets.ts";
 import { useTheme } from "../src/hooks/use-theme.ts";
-import { Field, Panel, Toggle } from "../src/components/controls.jsx";
+import { Field, Panel, Toggle, OverrideField } from "../src/components/controls.jsx";
 import { Input, Slider } from "../prototype-ui/src/index.js";
 import {
   CarsTab,
@@ -145,7 +145,7 @@ test("instance deselection retains a type and permits independent type selection
   assert.equal(typeButton(second).props["aria-pressed"], true);
   assert.ok(all(page.render()).some((n) => n.props?.children?.startsWith?.("No car instance selected")));
   for (const label of ["Move left", "Move right", "Reverse car", "Delete car"])
-    assert.equal(all(page.render()).find((n) => n.props?.children === label).props.disabled, true);
+    assert.equal(all(page.render()).find((n) => n.props?.label === label).props.disabled, true);
   h.get().changeInstance({ typeId: second });
   h.get().deleteInstance();
   assert.deepEqual(h.get().design.cars, cars);
@@ -770,7 +770,7 @@ test("wheel cores use mid-floor underside clearance and touch the rail independe
       const design = normalizeDesign(raw);
       const layout = calculateCar(design.globals, design.carTypes[0]);
       const radius = (0.75 * (midFloorHeight - GEOMETRY.floor)) / 2;
-      const front = all(FrontView({ globals: design.globals, layout }));
+      const front = all(FrontView({ globals: design.globals, layouts: [layout] }));
       const side = all(
         harness(() => TrainBlueprint({ globals: design.globals, layout, view: "side-on" })).render(),
       );
@@ -780,8 +780,8 @@ test("wheel cores use mid-floor underside clearance and touch the rail independe
       assert.equal(sideCores.length, 2);
       for (const core of frontCores) {
         close(core.props.height, 2 * radius);
-        close(core.props.y + core.props.height, layout.height);
-        close(core.props.y + radius, layout.height - radius);
+        close(core.props.y + core.props.height, design.globals.maxHeight);
+        close(core.props.y + radius, design.globals.maxHeight - radius);
       }
       for (const core of sideCores) {
         assert.equal(core.type, "circle");
@@ -791,8 +791,8 @@ test("wheel cores use mid-floor underside clearance and touch the rail independe
       const flanges = front.filter((n) => n.props?.["data-wheel-flange"]);
       assert.equal(flanges.length, 2);
       for (const flange of flanges) {
-        assert.ok(flange.props.y < layout.height - 2 * radius);
-        assert.ok(flange.props.y + flange.props.height > layout.height);
+        assert.ok(flange.props.y < design.globals.maxHeight - 2 * radius);
+        assert.ok(flange.props.y + flange.props.height > design.globals.maxHeight);
       }
       close(flanges[1].props.x - flanges[0].props.x - flanges[0].props.width, design.globals.gauge);
       assert.equal(
@@ -800,15 +800,17 @@ test("wheel cores use mid-floor underside clearance and touch the rail independe
         false,
       );
       const axle = front.find((n) => n.props?.["data-wheel-axle"]);
-      close(axle.props.y1, layout.height - radius);
-      for (const rail of [...front, ...side].filter((n) => n.props?.["data-rail-top"])) {
-        close(rail.props.y1, layout.height);
-        close(rail.props.y2, layout.height);
+      close(axle.props.y1, design.globals.maxHeight - radius);
+      for (const [tree, railHeight] of [[front, design.globals.maxHeight], [side, layout.height]]) {
+        for (const rail of tree.filter((n) => n.props?.["data-rail-top"])) {
+          close(rail.props.y1, railHeight);
+          close(rail.props.y2, railHeight);
+        }
       }
     }
   }
 });
-test("front and side body outlines include floor thickness below unchanged interior floors", () => {
+test("side body includes the lowest floor thickness; front body uses the over-wheel underside", () => {
   for (const mode of ["uniform", "low", "double-uniform", "upper-through"]) {
     const raw = initialDesign();
     raw.globals.maxHeight = 7;
@@ -817,15 +819,17 @@ test("front and side body outlines include floor thickness below unchanged inter
     const d = normalizeDesign(raw),
       layout = calculateCar(d.globals, d.carTypes[0]);
     const interiorY = layout.height - Math.min(...layout.decks.map((deck) => deck.elevation));
-    const front = all(FrontView({ globals: d.globals, layout }));
+    const front = all(FrontView({ globals: d.globals, layouts: [layout] }));
     const profile = all(
       harness(() => TrainBlueprint({ globals: d.globals, layout, view: "side-on" })).render(),
     );
-    for (const tree of [front, profile]) {
-      const body = tree.find((n) => n.type === "rect");
-      assert.ok(Math.abs(body.props.height - interiorY - GEOMETRY.floor) < 1e-7);
-      assert.ok(tree.some((n) => n.type === "line" && n.props.y1 === interiorY && n.props.y2 === interiorY));
-    }
+    const body = profile.find((n) => n.type === "rect");
+    assert.ok(Math.abs(body.props.height - interiorY - GEOMETRY.floor) < 1e-7);
+    assert.ok(profile.some((n) => n.type === "line" && n.props.y1 === interiorY && n.props.y2 === interiorY));
+    const frontBody = front.find((n) => n.props?.["data-front-body"]);
+    assert.ok(Math.abs(frontBody.props.y + frontBody.props.height -
+      (d.globals.maxHeight - d.globals.midFloorHeight + GEOMETRY.floor)) < 1e-7);
+    assert.equal(front.some((n) => n.type === "line" && n.props.y1 === interiorY), false);
   }
 });
 test("deck outline transitions align with the seating and stair geometry", () => {
@@ -929,4 +933,71 @@ test("top-down layers put upper outlines, seats, ends and stairs above lower/mid
         `translate(0 ${offset(e.level)})`,
       );
   }
+});
+
+test("Cars cabin overrides follow deck presence and retain local settings across toggles", () => {
+  const h = designerHarness();
+  h.get().updateGlobal("maxHeight", 7);
+  const page = harness(() => CarsTab({ designer: h.get() }));
+  const fields = () => all(page.render());
+  const lower = () => fields().find(n => n.type === OverrideField && n.props.id === "lower-cabin-height");
+  for (const mode of ["double", "double-two", "double-uniform", "upper-through"]) {
+    h.get().updateType({ mode, length: 30 });
+    assert.equal(fields().filter(n => n.type === OverrideField).length, 2);
+    assert.equal(fields().some(n => n.type === GlobalField && n.props.name === "cabinHeight"),
+      mode === "double" || mode === "double-two");
+  }
+  assert.equal(lower().props.enabled, false);
+  lower().props.onToggle(true);
+  assert.equal(h.get().type.cabinHeights.lower.value, h.get().design.globals.cabinHeight);
+  lower().props.onChange(2.4);
+  lower().props.onToggle(false);
+  assert.equal(lower().props.value, h.get().design.globals.cabinHeight);
+  assert.equal(h.get().type.cabinHeights.lower.value, 2.4);
+  lower().props.onToggle(true);
+  assert.equal(lower().props.value, 2.4);
+  h.get().updateType({ mode: "uniform" });
+  assert.equal(lower(), undefined);
+  h.get().updateType({ mode: "double-uniform" });
+  assert.equal(lower().props.value, 2.4);
+});
+
+test("set front view ignores editor selection and outlines only cars in set order", () => {
+  const h = designerHarness();
+  const front = () => {
+    const node = all(StatsSidebar({ designer: h.get() })).find(n => n.type === FrontView);
+    return FrontView(node.props);
+  };
+  const elements = () => all(front());
+  const marked = (attribute) => elements().find(n => n.props?.[attribute]);
+  const original = front();
+  h.get().addType();
+  h.get().updateType({ mode: "low", heightMode: "custom", externalHeight: 5 });
+  assert.deepEqual(front(), original, "unused car types and selected type do not change the graphic");
+  h.get().addInstance(1);
+  h.get().changeInstance({ typeId: "type-2" });
+  const g = h.get().design.globals;
+  const body = marked("data-front-body");
+  assert.equal(body.props.y, g.maxHeight - h.get().stats.layouts["type-1"].height);
+  assert.equal(body.props.height, h.get().stats.layouts["type-1"].height - g.midFloorHeight + GEOMETRY.floor);
+  assert.equal(marked("data-upper-extension").props.d,
+    `M0 ${body.props.y} V${g.maxHeight - 5} H${g.width} V${body.props.y}`);
+  const bottom = g.maxHeight - (g.midFloorHeight - GEOMETRY.floor);
+  assert.equal(marked("data-lower-extension").props.d,
+    `M0 ${bottom} V${g.maxHeight - (g.lowerFloorHeight - GEOMETRY.floor)} H${g.width} V${bottom}`);
+  const withExtensions = front();
+  h.get().selectType("type-1");
+  assert.deepEqual(front(), withExtensions);
+  h.get().selectType("type-2");
+  assert.deepEqual(front(), withExtensions);
+  h.get().moveInstance(1, 0);
+  assert.equal(marked("data-front-body").props.y, g.maxHeight - 5);
+  assert.equal(marked("data-upper-extension"), undefined);
+  assert.ok(marked("data-lower-extension"));
+  assert.ok(marked("data-height-limit").props.strokeDasharray);
+  const dimension = all(marked("data-width-dimension"));
+  const lines = dimension.filter(n => n.type === "line");
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].props.y1, lines[0].props.y2);
+  assert.equal(lines[0].props.x2, g.width);
 });

@@ -44,7 +44,12 @@ export interface DoorSettings {
   front: number;
   rear: number;
 }
+export interface CabinHeightOverride {
+  enabled: boolean;
+  value: number | null;
+}
 export interface CarType {
+  cabinHeights: Record<"lower" | "upper", CabinHeightOverride>;
   id: string;
   name: string;
   length: number;
@@ -75,6 +80,7 @@ export interface DesignPreset {
   design: Design;
 }
 export interface DeckSpan {
+  cabinHeight: number;
   id: string;
   level: DeckLevel;
   start: number;

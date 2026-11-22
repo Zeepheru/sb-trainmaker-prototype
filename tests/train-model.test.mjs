@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  cabinHeightLimit,
   initialDesign,
   normalizeDesign,
   calculateCar,
@@ -318,4 +319,76 @@ test("all door groups remain stable after constrained dense allocations", () => 
     d = normalizeDesign(d);
     assert.deepEqual(normalizeDesign(d), d);
   }
+});
+
+function overrideCabin(d, level, value, enabled = true) {
+  const t = d.carTypes[0];
+  return editCarType(d, t.id, { cabinHeights: {
+    ...t.cabinHeights, [level]: { enabled, value },
+  } });
+}
+test("asymmetric cabin heights set upper elevation and each ceiling across double-deck modes", () => {
+  for (const mode of ["double", "double-two", "double-uniform", "upper-through"]) {
+    let d = modeDesign(mode);
+    const old = structuredClone(d);
+    d = overrideCabin(d, "lower", 2.4);
+    d = overrideCabin(d, "upper", 1.8);
+    assert.deepEqual(old.carTypes[0].cabinHeights.lower, { enabled: false, value: null });
+    const t = d.carTypes[0], l = calculateCar(d.globals, t);
+    const base = mode === "double-uniform" ? d.globals.midFloorHeight : d.globals.lowerFloorHeight;
+    for (const deck of l.decks) {
+      close(deck.cabinHeight, deck.level === "lower" ? 2.4 : deck.level === "upper" ? 1.8 : d.globals.cabinHeight);
+      if (deck.level === "upper") close(deck.elevation, base + 2.4 + A.deck);
+    }
+    close(l.minimumHeight, base + 2.4 + A.deck + 1.8 + A.roof);
+    assert.deepEqual(normalizeDesign(d), d);
+    const runs = l.stairs.map(s => s.width);
+    const taller = overrideCabin(d, "upper", 2.3);
+    assert.deepEqual(calculateCar(taller.globals, taller.carTypes[0]).stairs.map(s => s.width), runs);
+    const inherited = editGlobal(d, "cabinHeight", 2.3);
+    assert.deepEqual(inherited.carTypes[0].cabinHeights, t.cabinHeights);
+  }
+});
+test("cabin overrides retain disabled values and clamp against height and stair limits", () => {
+  let d = modeDesign("double-uniform");
+  d = overrideCabin(d, "lower", 2.4);
+  d = overrideCabin(d, "lower", 2.4, false);
+  close(calculateCar(d.globals, d.carTypes[0]).decks.find(s => s.level === "upper").elevation,
+    d.globals.midFloorHeight + d.globals.cabinHeight + A.deck);
+  assert.equal(d.carTypes[0].cabinHeights.lower.value, 2.4);
+  d = overrideCabin(d, "lower", 2.4);
+  d = editGlobal(d, "maxHeight", calculateCar(d.globals, d.carTypes[0]).minimumHeight);
+  const before = structuredClone(d);
+  const limits = cabinHeightLimit(d.globals, d.carTypes[0], "lower");
+  assert.match(limits.reason, /maximum external height/);
+  d = overrideCabin(d, "lower", 3);
+  close(d.carTypes[0].cabinHeights.lower.value, limits.max);
+  assert.equal(d.globals.maxHeight, before.globals.maxHeight);
+  assert.equal(d.carTypes[0].length, before.carTypes[0].length);
+  assert.equal(d.carTypes[0].cabinHeights.upper.value, before.carTypes[0].cabinHeights.upper.value);
+
+  d = modeDesign("double-two");
+  d = editCarType(d, "type-1", { length: minimumBodyLength(d.globals, "double-two") + d.globals.interCarGap });
+  assert.match(cabinHeightLimit(d.globals, d.carTypes[0], "lower").reason, /stair space/);
+  const length = d.carTypes[0].length;
+  d = overrideCabin(d, "lower", 3);
+  assert.equal(d.carTypes[0].length, length);
+  assert.ok(d.carTypes[0].cabinHeights.lower.value < 3);
+});
+test("train-wide changes preserve local heights and cannot invalidate inherited cabins", () => {
+  let d = modeDesign("double-uniform");
+  d = overrideCabin(d, "lower", 2.4);
+  d = overrideCabin(d, "upper", 2.4);
+  d = editGlobal(d, "cabinHeight", 3);
+  close(d.globals.cabinHeight, 3);
+  close(calculateCar(d.globals, d.carTypes[0]).minimumHeight, d.globals.midFloorHeight + 4.8 + A.deck + A.roof);
+  d = editGlobal(d, "maxHeight", 6.2);
+  assert.equal(cabinHeightLimit(d.globals, d.carTypes[0], "lower").canInherit, false);
+  assert.equal(overrideCabin(d, "lower", 2.4, false), d);
+  const saved = structuredClone(d.carTypes[0].cabinHeights);
+  d = editGlobal(d, "cabinHeight", 2.1);
+  d = overrideCabin(d, "upper", saved.upper.value, false);
+  d = editGlobal(d, "cabinHeight", 3);
+  assert.equal(d.carTypes[0].cabinHeights.lower.value, 2.4);
+  assert.ok(calculateCar(d.globals, d.carTypes[0]).height <= d.globals.maxHeight + 1e-6);
 });

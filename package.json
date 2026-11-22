@@ -8,11 +8,15 @@
     "preview": "node scripts/serve.mjs --dist",
     "test": "node --loader ./scripts/react-loader.mjs --test tests/*.test.mjs",
     "test:ui": "npm --prefix prototype-ui test",
-    "typecheck": "node node_modules/typescript/bin/tsc --noEmit"
+    "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+    "build:icons": "node scripts/build-icons.mjs"
   },
   "devDependencies": {
+    "@types/react": "^18.3.3",
     "esbuild": "^0.28.2",
-    "typescript": "^5.8.2",
-    "@types/react": "^18.3.3"
+    "typescript": "^5.8.2"
+  },
+  "dependencies": {
+    "lucide-react": "0.437.0"
   }
 }

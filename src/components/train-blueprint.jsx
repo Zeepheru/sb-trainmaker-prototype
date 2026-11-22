@@ -4,9 +4,20 @@ import { subtractRectangles } from "../model.ts";
 
 const levelY = (level, width, hasUpper) => (hasUpper && level !== "upper" ? width + 0.9 : 0);
 const FRONT_VIEW_SCALE = 55; // CSS pixels per metre, including on smaller screens.
-export function FrontView({ globals: g, layout }) {
-  const h = layout.height,
-    floor = layout.decks.length ? Math.min(...layout.decks.map((d) => d.elevation)) : g.midFloorHeight;
+export function FrontView({ globals: g, layouts }) {
+  // Set order, rather than editor selection, determines the solid body outline.
+  // All heights are measured above rail; SVG coordinates increase downwards.
+  const h = g.maxHeight;
+  const frontHeight = layouts[0].height;
+  const underside = g.midFloorHeight - A.floor;
+  const lowestFloor = Math.min(
+    underside,
+    ...layouts.flatMap((layout) => layout.decks.map((deck) => deck.elevation - A.floor)),
+  );
+  const tallestHeight = Math.max(...layouts.map((layout) => layout.height));
+  const top = h - frontHeight;
+  const bottom = h - underside;
+  const dimensionY = h + 0.4;
   const left = (g.width - g.gauge) / 2,
     right = left + g.gauge;
   const wheel = wheelGeometry(g);
@@ -14,16 +25,33 @@ export function FrontView({ globals: g, layout }) {
   return (
     <svg
       className='front-view drawing'
-      viewBox={`-.4 -.4 ${g.width + 0.8} ${h + 1}`}
+      viewBox={`-.4 -.5 ${g.width + 0.8} ${h + 1.4}`}
       width={(g.width + 0.8) * FRONT_VIEW_SCALE}
-      height={(h + 1) * FRONT_VIEW_SCALE}
+      height={(h + 1.4) * FRONT_VIEW_SCALE}
       role='img'
-      aria-label={`Front view: ${g.width} m wide, ${h.toFixed(2)} m high, ${g.gauge} m rail gauge`}
+      aria-label={`Set front view: ${g.width} m wide, front car ${frontHeight.toFixed(2)} m high, maximum height ${h.toFixed(2)} m, ${g.gauge} m rail gauge`}
     >
-      <rect x='0' y='0' width={g.width} height={h - floor + A.floor} fill='none' />
-      {[...new Set(layout.decks.map((d) => d.elevation))].map((z) => (
-        <line key={z} x1='0' x2={g.width} y1={h - z} y2={h - z} />
-      ))}
+      <line data-height-limit x1='0' x2={g.width} y1='0' y2='0' strokeDasharray='.025 .075' strokeLinecap='round' />
+      <text x={g.width / 2} y={-0.16}>
+        Max height {h.toFixed(2)} m
+      </text>
+      <rect data-front-body x='0' y={top} width={g.width} height={frontHeight - underside} fill='none' />
+      {tallestHeight > frontHeight + 1e-6 && (
+        <path
+          data-upper-extension
+          opacity='.35'
+          fill='none'
+          d={`M0 ${top} V${h - tallestHeight} H${g.width} V${top}`}
+        />
+      )}
+      {lowestFloor < underside - 1e-6 && (
+        <path
+          data-lower-extension
+          opacity='.35'
+          fill='none'
+          d={`M0 ${bottom} V${h - lowestFloor} H${g.width} V${bottom}`}
+        />
+      )}
       <line
         data-wheel-axle
         x1={left - wheel.flangeWidth - wheel.treadWidth / 2}
@@ -59,9 +87,17 @@ export function FrontView({ globals: g, layout }) {
           />
         </g>
       ))}
-      <text x={g.width / 2} y={h + 0.38}>
-        {g.width.toFixed(2)} m · {h.toFixed(2)} m
-      </text>
+      <g data-width-dimension>
+        <line x1='0' x2={g.width} y1={dimensionY} y2={dimensionY} />
+        <path
+          fill='none'
+          d={`M.12 ${dimensionY - 0.06} L0 ${dimensionY} L.12 ${dimensionY + 0.06}
+          M${g.width - 0.12} ${dimensionY - 0.06} L${g.width} ${dimensionY} L${g.width - 0.12} ${dimensionY + 0.06}`}
+        />
+        <text x={g.width / 2} y={dimensionY + 0.28}>
+          {g.width.toFixed(2)} m
+        </text>
+      </g>
     </svg>
   );
 }
@@ -90,9 +126,9 @@ function drawProfile(g, layout, reversed) {
           <g key={deck.id}>
             <rect
               x={deck.start}
-              y={layout.height - deck.elevation - g.cabinHeight}
+              y={layout.height - deck.elevation - deck.cabinHeight}
               width={deck.end - deck.start}
-              height={g.cabinHeight}
+              height={deck.cabinHeight}
               fill='var(--diagram-cabin)'
             />
             <line
@@ -109,9 +145,9 @@ function drawProfile(g, layout, reversed) {
             <rect
               key={i}
               x={door.x}
-              y={layout.height - deck.elevation - g.cabinHeight}
+              y={layout.height - deck.elevation - deck.cabinHeight}
               width={door.width}
-              height={g.cabinHeight}
+              height={deck.cabinHeight}
               fill='var(--diagram-bg)'
               strokeDasharray='.08 .06'
             />
@@ -153,8 +189,7 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
     W = g.width;
   const hasUpper = layout.decks.some((d) => d.level === "upper");
   const hatch =
-    0.2 -
-    (0.1 * (g.standingDensity - P.standingDensity.min)) / (P.standingDensity.max - P.standingDensity.min);
+    0.2 - (0.1 * (g.standingDensity - P.standingDensity.min)) / (P.standingDensity.max - P.standingDensity.min);
   // Draw free space directly instead of relying on SVG mask repaint invalidation.
   const standing = Object.fromEntries(
     ["base", "upper"].map((level) => {
@@ -222,9 +257,7 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
             {g.showStanding && g.standingAllowed && (
               <path
                 data-standing-level={level}
-                d={standing[level]
-                  .map((r) => `M ${r.x} ${r.y} h ${r.width} v ${r.height} h ${-r.width} Z`)
-                  .join(" ")}
+                d={standing[level].map((r) => `M ${r.x} ${r.y} h ${r.width} v ${r.height} h ${-r.width} Z`).join(" ")}
                 fill={`url(#${id}-hatch)`}
                 stroke='none'
                 pointerEvents='none'
@@ -252,9 +285,7 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
                 s.occupied.map((r, i) => (
                   <g key={i}>
                     <rect {...r} fill='var(--diagram-occupied)' />
-                    <path
-                      d={`M ${r.x} ${r.y} l ${r.width} ${r.height} m 0 ${-r.height} l ${-r.width} ${r.height}`}
-                    />
+                    <path d={`M ${r.x} ${r.y} l ${r.width} ${r.height} m 0 ${-r.height} l ${-r.width} ${r.height}`} />
                   </g>
                 ))}
               {s.seats.map((r, i) => (
@@ -294,15 +325,9 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
             )}
           >
             {e.occupied.map((r, i) => (
-              <rect
-                key={i}
-                {...r}
-                fill={e.config.kind === "cab" ? "var(--diagram-cab)" : "var(--diagram-occupied)"}
-              />
+              <rect key={i} {...r} fill={e.config.kind === "cab" ? "var(--diagram-cab)" : "var(--diagram-occupied)"} />
             ))}
-            {e.config.driving && (
-              <path d={`M ${e.index === 0 ? 0.12 : L - 0.12} .1 v ${W - 0.2}`} strokeWidth='.09' />
-            )}
+            {e.config.driving && <path d={`M ${e.index === 0 ? 0.12 : L - 0.12} .1 v ${W - 0.2}`} strokeWidth='.09' />}
             <rect
               x={e.index === 0 ? A.wall : Math.min(e.x, L - A.wall - 0.14)}
               y={A.wall}
@@ -337,8 +362,7 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
           .filter(
             (r) =>
               !layout.ends.some(
-                (e) =>
-                  e.level === r.level && Math.abs(e.x - r.x) < 1e-6 && Math.abs(e.width - r.width) < 1e-6,
+                (e) => e.level === r.level && Math.abs(e.x - r.x) < 1e-6 && Math.abs(e.width - r.width) < 1e-6,
               ),
           )
           .map((r, i) => (
@@ -382,15 +406,7 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
         {layout.doors.map((d, i) => (
           <g key={i} transform={`translate(0 ${levelY(d.level, W, hasUpper)})`}>
             {[0, W].map((y) => (
-              <line
-                key={y}
-                x1={d.x}
-                x2={d.x + d.width}
-                y1={y}
-                y2={y}
-                stroke='var(--diagram-bg)'
-                strokeWidth='.12'
-              />
+              <line key={y} x1={d.x} x2={d.x + d.width} y1={y} y2={y} stroke='var(--diagram-bg)' strokeWidth='.12' />
             ))}
             {[0, W].map((y) => (
               <line key={y} x1={d.x} x2={d.x + d.width} y1={y} y2={y} strokeDasharray='.1 .07' />

@@ -19,8 +19,8 @@ export const GEOMETRY = {
 
 export function wheelGeometry(g: Pick<GlobalConfig, "midFloorHeight">) {
   return {
-    // Core diameter is 75% of underside clearance; flanges are visual additions.
-    radius: (0.75 * (g.midFloorHeight - GEOMETRY.floor)) / 2,
+    // Core diameter is 70% of underside clearance; flanges are visual additions.
+    radius: (0.7 * (g.midFloorHeight - GEOMETRY.floor)) / 2,
     treadWidth: 0.19,
     flangeWidth: 0.06,
     flangeDepth: 0.08,
@@ -42,7 +42,7 @@ export const DESIGN_PARAMETERS = {
   maxHeight: number("Maximum external height", 2.5, 8, 0.05, 5.5),
   midFloorHeight: number("Mid floor height", GEOMETRY.minMidFloor, 1.6, 0.05, 1.1),
   lowerFloorHeight: number("Lower floor height", GEOMETRY.minLowerFloor, 1, 0.05, 0.35),
-  cabinHeight: number("Cabin internal height", GEOMETRY.minCabin, 3, 0.05, 2.1),
+  cabinHeight: number("Default cabin height", GEOMETRY.minCabin, 3, 0.05, 2.1),
   gauge: number("Rail gauge", 0.6, 1.8, 0.001, 1.435, "m", 0.1),
   doorWidth: number("Door width", 0.8, 2, 0.05, 1.4),
   aisleWidth: number("Minimum aisle width", 0.4, 1.2, 0.05, 0.6),
@@ -111,6 +111,7 @@ export function newCarType(id = "type-1", name = "Car type 1"): CarType {
   return {
     id,
     name,
+    cabinHeights: { lower: { enabled: false, value: null }, upper: { enabled: false, value: null } },
     length: 20,
     symmetric: true,
     mode: "uniform",

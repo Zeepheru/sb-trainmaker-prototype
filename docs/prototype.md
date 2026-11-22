@@ -4,7 +4,7 @@ A browser-based Subway Builder train designer using the supplied `prototype-ui` 
 
 ## Interface
 
-The presets toolbar stays above a statistics sidebar and tabbed editor. The sidebar contains a front view with flanged wheels, an axle and gauge-dependent flange spacing. The cabin and floor lines use the selected type's elevations and external height. The front view uses a fixed scale of 55 CSS pixels per metre on all screen sizes; its area grows vertically with the train height instead of shrinking the drawing to fit a height cap.
+The presets toolbar stays above a statistics sidebar and tabbed editor. The sidebar contains a front view with flanged wheels, an axle and gauge-dependent flange spacing. The front graphic is independent of editor selection. Its solid outline runs from the over-wheel physical underside (mid-floor elevation minus floor thickness) to the first car's external roof height. Translucent outline extensions show the lowest physical floor and tallest roof across cars used in the set; unused car types do not contribute. Interior floor lines are omitted. A dotted line and annotation mark the train-wide maximum external height, and a bottom dimension line with arrowheads labels the train width without extension lines. The front view uses a fixed scale of 55 CSS pixels per metre on all screen sizes; its area grows vertically with the maximum external height instead of shrinking the drawing to fit a height cap.
 
 Tabs are Physical (initial), Sets, Cars, Performance and Cost. Errors is a disabled placeholder because geometry is automatically constrained. Debug appears with `?debug` and provides browser-preset deletion controls. Track assignments remain a placeholder for future work.
 
@@ -77,7 +77,9 @@ train length         = set length × number of sets
 
 Offsets measured from car ends use the physical body end. Occupied end length measures usable footprint inward from the inside wall. Floor spans exclude outside end walls.
 
-Mid and optional lower floor elevations are train-wide, editable in Physical and directly through Cars. Active modes that need a lower floor initialize its default and retain a value. One global floor-to-ceiling cabin height applies to every deck and type.
+Mid and optional lower floor elevations are train-wide, editable in Physical and directly through Cars. Active modes that need a lower floor initialize its default and retain a value. Default cabin height is train-wide. Double-deck car types can independently override lower and upper cabin clear heights; mid-level cabins and single-deck cars use the default. Each override has a leading bundled switch and the subtitle “Using train-wide default” or “Car-type override”. Inherited values are disabled with increment/decrement controls hidden but their space preserved. First enabling copies the current default, disabling preserves the saved override, and re-enabling restores it within current constraints. The field component supports custom subtitles for other inheritance sources.
+
+Cars without mid-level cabins (uniform double deck and through upper deck) omit the mid-floor cabin height field. Lower override height controls upper floor elevation and stair rise/run; upper override height controls its ceiling. Edits preserve the other cabin height and constrain the edited value to the 1.8–3 m range, external height cap, and available stair space. Limiting reasons appear in field tooltips. Train-wide edits preserve enabled overrides and constrain the edited train-wide parameter across all car types. If the default no longer fits, disabling an override is unavailable until the default or car geometry is adjusted; its tooltip explains why. Inactive deck configurations retain their overrides.
 
 Floor elevations specify interior walking surfaces. The external body outline extends one floor thickness below the lowest interior floor in front and side views: external floor elevation equals interior floor elevation minus the configured floor thickness (currently 150 mm). Interior floor lines, cabin heights, doors and capacity calculations retain their original elevations.
 
@@ -86,7 +88,7 @@ Wheel core diameter is `0.75 × (mid floor height − floor thickness)`, using t
 For stacked decks:
 
 ```text
-upper floor elevation = lower floor elevation + cabin height + deck thickness
+upper floor elevation = lower floor elevation + lower cabin height + deck thickness
 required external height = highest cabin ceiling elevation + roof thickness
 ```
 

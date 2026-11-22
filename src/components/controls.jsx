@@ -1,3 +1,4 @@
+import { CircleHelp, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Button,
@@ -8,6 +9,7 @@ import {
   Input,
   Label,
   Slider,
+  Switch,
   Tooltip,
   TooltipContent,
   TooltipPortal,
@@ -27,18 +29,7 @@ export function Hint({ label, children }) {
           className='hint-button'
           aria-label={`About ${label.toLowerCase()}`}
         >
-          <svg
-            width='14'
-            height='14'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2'
-            aria-hidden='true'
-          >
-            <circle cx='12' cy='12' r='10' />
-            <path d='M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01' />
-          </svg>
+          <CircleHelp size={14} aria-hidden="true" />
         </Button>
       </TooltipTrigger>
       <TooltipPortal>
@@ -50,19 +41,24 @@ export function Hint({ label, children }) {
   );
 }
 
-const Arrow = ({ next }) => (
-  <svg
-    width='16'
-    height='16'
-    viewBox='0 0 24 24'
-    fill='none'
-    stroke='currentColor'
-    strokeWidth='2'
-    aria-hidden='true'
-  >
-    <path d={next ? "m9 18 6-6-6-6" : "m15 18-6-6 6-6"} />
-  </svg>
-);
+const Arrow = ({ next }) => next
+  ? <ChevronRight size={16} aria-hidden="true" />
+  : <ChevronLeft size={16} aria-hidden="true" />;
+
+export function IconButton({ label, children, title, ...props }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className='icon-button-tooltip' tabIndex={props.disabled ? 0 : undefined}>
+          <Button {...props} size='icon' aria-label={label}>{children}</Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipPortal>
+        <TooltipContent side='bottom'>{label}{title ? ` — ${title}` : ""}</TooltipContent>
+      </TooltipPortal>
+    </Tooltip>
+  );
+}
 
 export const Panel = ({ title, description, children, collapse, ...props }) => (
   <Card {...props}>
@@ -122,6 +118,7 @@ function NumberEntry({
   id,
   label,
   descriptionId,
+  hideArrows,
   value,
   min,
   max,
@@ -162,7 +159,7 @@ function NumberEntry({
     if (next !== value) onChange(next);
   }
   return (
-    <div className='number-control'>
+    <div className={`number-control${hideArrows ? ' hide-number-arrows' : ''}`}>
       <Button
         type='button'
         variant='ghost'
@@ -237,6 +234,8 @@ export function Field({
   disabled = false,
   description,
   subtitle,
+  leadingControl,
+  hideArrows = false,
   compact = true,
   parameter,
   label,
@@ -254,8 +253,9 @@ export function Field({
     .filter(Boolean)
     .join(" ");
   return (
-    <div className='field'>
+    <div className={leadingControl ? 'field override-field' : 'field'}>
       <div className='field-heading'>
+        {leadingControl}
         <div className='field-label'>
           <div className='control-label'>
             <Label htmlFor={inputId}>{p.label}</Label>
@@ -269,6 +269,7 @@ export function Field({
         </div>
         <NumberEntry
           id={inputId}
+          hideArrows={hideArrows}
           label={p.label}
           descriptionId={subtitle ? `${inputId}-subtitle` : undefined}
           value={value}
@@ -393,4 +394,23 @@ export function Toggle({ id, label, checked, onChange, description }) {
       </div>
     </div>
   );
+}
+
+export function OverrideField({
+  enabled, onToggle, inheritedSubtitle = "Using train-wide default",
+  overrideSubtitle = "Car-type override", toggleDisabled, toggleDescription, ...props
+}) {
+  return <Field {...props}
+    disabled={!enabled}
+    hideArrows={!enabled}
+    subtitle={enabled ? overrideSubtitle : inheritedSubtitle}
+    description={[props.description, toggleDescription].filter(Boolean).join(" ")}
+    leadingControl={<Switch
+      id={`${props.id}-override`}
+      aria-label={`Override ${props.label.toLowerCase()}`}
+      checked={enabled}
+      disabled={toggleDisabled}
+      onCheckedChange={onToggle}
+    />}
+  />;
 }

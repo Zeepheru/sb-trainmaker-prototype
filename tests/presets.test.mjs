@@ -13,6 +13,10 @@ import fs from "node:fs/promises";
 test("complete multi-car designs round trip without migrating earlier schemas", () => {
   const design = initialDesign();
   design.carTypes[0].symmetric = false;
+  design.carTypes[0].cabinHeights = {
+    lower: { enabled: true, value: 2.3 },
+    upper: { enabled: false, value: 1.9 },
+  };
   design.carTypes[0].sections["mid-0:0:0"] = {
     type: "transverse",
     seatsPerRow: 3,
@@ -46,6 +50,8 @@ test("invalid JSON, types, IDs and references are rejected atomically", () => {
     { carTypes: [] },
     { carTypes: [{ id: "a" }, { id: "a" }] },
     { carTypes: [{ mode: "unknown" }] },
+    { carTypes: [{ cabinHeights: { lower: { enabled: true, value: "2" }, upper: {} } }] },
+    { carTypes: [{ cabinHeights: { lower: { enabled: 1, value: 2 }, upper: {} } }] },
     { cars: [] },
     { cars: [{ typeId: "missing" }] },
     { cars: [{ id: "same" }, { id: "same" }] },

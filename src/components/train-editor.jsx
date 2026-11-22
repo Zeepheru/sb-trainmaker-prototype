@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeftRight, Copy, MoveLeft, MoveRight, Plus, Trash } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Button,
   Input,
@@ -8,13 +9,21 @@ import {
   TooltipPortal,
   TooltipTrigger,
 } from "../../prototype-ui/src/index.js";
+import { PARAMETERS, SEATING_TYPES } from "../config.ts";
 import { DECK_MODES, DECK_MODE_DESCRIPTIONS, DESIGN_PARAMETERS as P } from "../design-config.ts";
-import { SEATING_TYPES, PARAMETERS } from "../config.ts";
-import { modeUnavailable, minimumBodyLength, minimumHeight } from "../train-model.ts";
 import { fmt } from "../format.js";
-import { CycleSelect, Field, Hint, Panel, Toggle } from "./controls.jsx";
+import {
+  cabinHeight,
+  cabinHeightLimit,
+  defaultCabinHeightLimit,
+  isDouble,
+  minimumBodyLength,
+  minimumHeight,
+  modeUnavailable,
+} from "../train-model.ts";
+import { CycleSelect, Field, Hint, IconButton, OverrideField, Panel, Toggle } from "./controls.jsx";
 import { DropdownSelect } from "./dropdown.jsx";
-import { TrainBlueprint, FrontView } from "./train-blueprint.jsx";
+import { FrontView, TrainBlueprint } from "./train-blueprint.jsx";
 
 export function ConfigPanel({ id, title, description, children, ...props }) {
   const [expanded, setExpanded] = useState(true);
@@ -33,6 +42,7 @@ const options = (values) => Object.entries(values).map(([value, label]) => ({ va
 const INTERIOR_VIEWS = { "side-on": "Side-on", "top-down": "Top-down", both: "Both" };
 const ask = (text) => window.confirm(text);
 export function GlobalField({ designer: d, name, ...props }) {
+  const limit = name === "cabinHeight" ? defaultCabinHeightLimit(d.design) : null;
   return (
     <Field
       name={name}
@@ -40,6 +50,10 @@ export function GlobalField({ designer: d, name, ...props }) {
       value={d.design.globals[name]}
       onChange={(v) => d.updateGlobal(name, v)}
       {...props}
+      {...(limit && {
+        max: Math.min(props.max ?? P[name].max, limit.max),
+        description: [props.description, limit.reason].filter(Boolean).join(" "),
+      })}
     />
   );
 }
@@ -49,9 +63,9 @@ function Numeric({ name, ...props }) {
 
 export function PhysicalTab({ designer: d }) {
   const g = d.design.globals;
-  const minimum = Math.max(...d.design.carTypes.map((t) => minimumHeight(g, t.mode)));
+  const minimum = Math.max(...d.design.carTypes.map((t) => minimumHeight(g, t.mode, t)));
   const sources = d.design.carTypes
-    .filter((t) => Math.abs(minimumHeight(g, t.mode) - minimum) < 1e-5)
+    .filter((t) => Math.abs(minimumHeight(g, t.mode, t) - minimum) < 1e-5)
     .map((t) => t.name || "Unnamed type")
     .join(", ");
   return (
@@ -91,9 +105,7 @@ export function PhysicalTab({ designer: d }) {
             description='Only required for low-floor or double-deck designs. Active deck modes retain a lower floor value.'
           />
           {g.lowerFloorHeight === null ? (
-            <p className='help'>
-              Lower floor height: not set. Required only for low-floor or double-deck designs.
-            </p>
+            <p className='help'>Lower floor height: not set. Required only for low-floor or double-deck designs.</p>
           ) : (
             <GlobalField
               designer={d}
@@ -179,9 +191,7 @@ export function SetNavigator({ designer: d, view = "simplified", fitAll = true, 
       {design.cars.map((car, i) => {
         const type = design.carTypes.find((t) => t.id === car.typeId),
           layout = d.stats.layouts[car.typeId];
-        const driving = car.reversed
-          ? [type.ends[1].driving, type.ends[0].driving]
-          : type.ends.map((e) => e.driving);
+        const driving = car.reversed ? [type.ends[1].driving, type.ends[0].driving] : type.ends.map((e) => e.driving);
         const active = editable ? car.id === d.instanceId : car.typeId === d.typeId;
         return (
           <div
@@ -236,13 +246,7 @@ export function SetNavigator({ designer: d, view = "simplified", fitAll = true, 
                 {driving[1] ? " ▶" : ""}
               </span>
               {view !== "simplified" && (
-                <TrainBlueprint
-                  globals={design.globals}
-                  layout={layout}
-                  reversed={car.reversed}
-                  view={view}
-                  readOnly
-                />
+                <TrainBlueprint globals={design.globals} layout={layout} reversed={car.reversed} view={view} readOnly />
               )}
             </Button>
           </div>
@@ -296,50 +300,46 @@ export function SetsTab({ designer: d, onEditType }) {
         </div>
         <SetNavigator designer={d} view={view} fitAll={scale === "fit-all"} editable />
         <div className='button-row' data-instance-selection>
-          <Button
-            size='sm'
+          <IconButton
+            label='Move left'
             variant='outline'
             disabled={!instance || index === 0}
             onClick={() => d.moveInstance(index, index - 1)}
           >
-            Move left
-          </Button>
-          <Button
-            size='sm'
+            <MoveLeft aria-hidden='true' />
+          </IconButton>
+          <IconButton
+            label='Move right'
             variant='outline'
             disabled={!instance || index === d.design.cars.length - 1}
             onClick={() => d.moveInstance(index, index + 1)}
           >
-            Move right
-          </Button>
-          <Button
-            size='sm'
+            <MoveRight aria-hidden='true' />
+          </IconButton>
+          <IconButton
+            label='Reverse car'
             variant={instance?.reversed ? "default" : "outline"}
             aria-pressed={instance?.reversed ?? false}
             disabled={!instance || mustFaceOut}
             title={mustFaceOut ? "The driving end must face outward." : undefined}
             onClick={() => d.changeInstance({ reversed: !instance?.reversed })}
           >
-            Reverse car
-          </Button>
-          <Button
-            size='sm'
+            <ArrowLeftRight aria-hidden='true' />
+          </IconButton>
+          <IconButton
+            label='Delete car'
             variant='outline'
             disabled={!instance || d.design.cars.length === 1}
             onClick={() => {
               if (ask("Delete the selected car instance?")) d.deleteInstance();
             }}
           >
-            Delete car
-          </Button>
+            <Trash aria-hidden='true' />
+          </IconButton>
         </div>
       </ConfigPanel>
       <div className='configuration'>
-        <ConfigPanel
-          id='set-selected'
-          title={instance ? `Car ${index + 1}` : "Selected car"}
-          data-instance-selection
-        >
+        <ConfigPanel id='set-selected' title={instance ? `Car ${index + 1}` : "Selected car"} data-instance-selection>
           {instance ? (
             <>
               <dl className='stat-list'>
@@ -353,14 +353,11 @@ export function SetsTab({ designer: d, onEditType }) {
                 </div>
               </dl>
               <p className='help'>
-                Select a type in the list to assign it to this instance. Drag cars or use Move left/right to
-                reorder.
+                Select a type in the list to assign it to this instance. Drag cars or use Move left/right to reorder.
               </p>
             </>
           ) : (
-            <p className='help'>
-              No car instance selected. Select a car to assign its type or change its direction.
-            </p>
+            <p className='help'>No car instance selected. Select a car to assign its type or change its direction.</p>
           )}
         </ConfigPanel>
         <ConfigPanel id='set-types' title='Car types' data-instance-selection>
@@ -376,9 +373,7 @@ export function SetsTab({ designer: d, onEditType }) {
                   {t.name || "Unnamed type"}
                   {t.id === d.design.defaultTypeId ? " *" : ""}
                 </Button>
-                <span aria-label={`${t.name} instances`}>
-                  {d.design.cars.filter((c) => c.typeId === t.id).length}
-                </span>
+                <span aria-label={`${t.name} instances`}>{d.design.cars.filter((c) => c.typeId === t.id).length}</span>
                 <Button
                   size='sm'
                   variant='ghost'
@@ -395,30 +390,25 @@ export function SetsTab({ designer: d, onEditType }) {
           </div>
           <div className='fields type-actions'>
             <Label htmlFor='type-name'>Selected type name</Label>
-            <Input
-              id='type-name'
-              value={d.type.name}
-              onChange={(e) => d.updateType({ name: e.target.value })}
-            />
+            <Input id='type-name' value={d.type.name} onChange={(e) => d.updateType({ name: e.target.value })} />
             <div className='button-row'>
-              <Button size='sm' variant='outline' onClick={() => d.addType()}>
-                Add type
-              </Button>
-              <Button size='sm' variant='outline' onClick={() => d.addType(true)}>
-                Duplicate type
-              </Button>
-              <Button
-                size='sm'
+              <IconButton label='Add type' variant='outline' onClick={() => d.addType()}>
+                <Plus aria-hidden='true' />
+              </IconButton>
+              <IconButton label='Duplicate type' variant='outline' onClick={() => d.addType(true)}>
+                <Copy aria-hidden='true' />
+              </IconButton>
+              <IconButton
+                label='Delete type'
                 variant='outline'
-                disabled={
-                  d.type.id === d.design.defaultTypeId || d.design.cars.some((c) => c.typeId === d.type.id)
-                }
+                disabled={d.type.id === d.design.defaultTypeId || d.design.cars.some((c) => c.typeId === d.type.id)}
                 onClick={() => {
                   if (ask("Delete this unused car type?")) d.deleteType();
                 }}
               >
-                Delete type
-              </Button>
+                <Trash aria-hidden='true' />
+              </IconButton>
+              {/* Revisit this action after default types get a new list representation. */}
               <Button
                 size='sm'
                 variant='outline'
@@ -439,11 +429,7 @@ export function SectionEditor({ designer: d }) {
   const s = d.section,
     e = d.end;
   return (
-    <ConfigPanel
-      id='selected-section'
-      title={e ? `End ${e.index + 1}` : "Selected section"}
-      data-section-selection
-    >
+    <ConfigPanel id='selected-section' title={e ? `End ${e.index + 1}` : "Selected section"} data-section-selection>
       {e ? (
         <EndControls designer={d} index={e.index} prefix='selected-end' />
       ) : s ? (
@@ -537,9 +523,7 @@ function EndControls({ designer: d, index, prefix = "end" }) {
         checked={e.config.aisle}
         onChange={(aisle) => d.updateEnd(index, { aisle })}
         description={
-          e.gangway
-            ? "Required by the global gangway setting."
-            : "Without an aisle the entire footprint is occupied."
+          e.gangway ? "Required by the global gangway setting." : "Without an aisle the entire footprint is occupied."
         }
       />
     </div>
@@ -587,30 +571,18 @@ export function CarsTab({ designer: d }) {
   const eligible = layout.decks.filter((deck) => layout.doorSettings[deck.id]);
   const deck = eligible.find((deck) => deck.id === doorId) ?? eligible[0];
   const doors = deck ? layout.doorSettings[deck.id] : undefined;
-  const symmetricDoors =
-    t.symmetric && deck && Math.abs(deck.start + deck.end - layout.physicalLength) < 1e-7;
+  const symmetricDoors = t.symmetric && deck && Math.abs(deck.start + deck.end - layout.physicalLength) < 1e-7;
   const doubleTwo = t.mode === "double-two";
   const copySources = d.design.carTypes
     .filter((other) => other.id !== t.id)
     .map((other) => ({ value: other.id, label: other.name || "Unnamed type" }));
   const offsetIndices =
-    t.mode === "uniform"
-      ? []
-      : doubleTwo
-        ? t.symmetric
-          ? [0, 1]
-          : [0, 1, 2, 3]
-        : t.symmetric
-          ? [0]
-          : [0, 1];
+    t.mode === "uniform" ? [] : doubleTwo ? (t.symmetric ? [0, 1] : [0, 1, 2, 3]) : t.symmetric ? [0] : [0, 1];
   return (
     <div className='tab-stack'>
       {d.design.cars.length > 1 && <SetNavigator designer={d} />}
       <div className='car-workspace'>
-        <ConfigPanel
-          id='car-interior'
-          title={d.design.cars.length > 1 ? t.name || "Car interior" : "Car interior"}
-        >
+        <ConfigPanel id='car-interior' title={d.design.cars.length > 1 ? t.name || "Car interior" : "Car interior"}>
           <CycleSelect
             id='car-interior-view'
             label='Interior view'
@@ -653,7 +625,7 @@ export function CarsTab({ designer: d }) {
           <Numeric
             name='length'
             value={t.length}
-            min={Math.max(P.length.min, minimumBodyLength(g, t.mode) + g.interCarGap)}
+            min={Math.max(P.length.min, minimumBodyLength(g, t.mode, t) + g.interCarGap)}
             onChange={(length) => d.updateType({ length })}
           />
           <Toggle
@@ -661,10 +633,7 @@ export function CarsTab({ designer: d }) {
             label='Longitudinal symmetry'
             checked={t.symmetric}
             onChange={(symmetric) => {
-              if (
-                !symmetric ||
-                ask("Enable symmetry? Rear parameters will be replaced by mirrored front parameters.")
-              )
+              if (!symmetric || ask("Enable symmetry? Rear parameters will be replaced by mirrored front parameters."))
                 d.updateType({ symmetric });
             }}
           />
@@ -672,8 +641,7 @@ export function CarsTab({ designer: d }) {
             <div className='control-label'>
               <Label htmlFor='copy-car-type'>Copy from car type</Label>
               <Hint label='Copy from car type'>
-                Copy another type's configuration, keeping this type's name. Add another car type to enable
-                copying.
+                Copy another type's configuration, keeping this type's name. Add another car type to enable copying.
               </Hint>
             </div>
             <div className='cycle-control'>
@@ -690,6 +658,29 @@ export function CarsTab({ designer: d }) {
         </div>
       </ConfigPanel>
       <div className='configuration'>
+        <ConfigPanel
+          id='car-global-interior'
+          title='Global interior parameters'
+          description='These settings apply to every car type.'
+        >
+          <div className='fields'>
+            {["doorWidth", "aisleWidth", "seatWidth", "seatPitch", "standingDensity"].map((name) => (
+              <GlobalField key={name} designer={d} name={name} />
+            ))}
+            <Toggle
+              id='standing-allowed'
+              label='Allow standing'
+              checked={g.standingAllowed}
+              onChange={(v) => d.updateGlobal("standingAllowed", v)}
+            />
+            <Toggle
+              id='show-standing'
+              label='Show standing space'
+              checked={g.showStanding}
+              onChange={(v) => d.updateGlobal("showStanding", v)}
+            />
+          </div>
+        </ConfigPanel>
         <ConfigPanel
           id='car-decks'
           title='Decks & heights'
@@ -715,13 +706,7 @@ export function CarsTab({ designer: d }) {
                   <Tooltip key={mode}>
                     <TooltipTrigger asChild>
                       {reason ? (
-                        <span
-                          className='deck-choice'
-                          tabIndex={0}
-                          role='group'
-                          aria-label={label}
-                          aria-disabled='true'
-                        >
+                        <span className='deck-choice' tabIndex={0} role='group' aria-label={label} aria-disabled='true'>
                           {button}
                         </span>
                       ) : (
@@ -745,9 +730,7 @@ export function CarsTab({ designer: d }) {
                 id={`deck-offset-${i}`}
                 label={
                   doubleTwo
-                    ? ["Front section start", "Front section end", "Rear section start", "Rear section end"][
-                        i
-                      ]
+                    ? ["Front section start", "Front section end", "Rear section start", "Rear section end"][i]
                     : `${i === 0 ? "Front" : "Rear"} ${t.mode === "double-uniform" ? "stair" : "transition"} offset`
                 }
                 value={t.offsets[i]}
@@ -759,16 +742,65 @@ export function CarsTab({ designer: d }) {
                 }}
               />
             ))}
-            <GlobalField designer={d} name='midFloorHeight' subtitle='Train-wide parameter' />
+            <GlobalField designer={d} name='midFloorHeight' subtitle='Train-wide' />
             {t.mode !== "uniform" && (
               <GlobalField
                 designer={d}
                 name='lowerFloorHeight'
-                subtitle='Train-wide parameter'
+                subtitle='Train-wide'
                 max={Math.min(P.lowerFloorHeight.max, g.midFloorHeight - 0.1)}
               />
             )}
-            <GlobalField designer={d} name='cabinHeight' subtitle='Train-wide parameter' />
+            {t.mode !== "double-uniform" && t.mode !== "upper-through" && (
+              <GlobalField
+                designer={d}
+                name='cabinHeight'
+                label={isDouble(t.mode) ? "Mid-floor cabin height" : "Default cabin height"}
+                subtitle='Train-wide'
+              />
+            )}
+            {isDouble(t.mode) &&
+              ["lower", "upper"].map((level) => {
+                const entry = t.cabinHeights[level];
+                const limits = cabinHeightLimit(g, t, level);
+                return (
+                  <OverrideField
+                    key={level}
+                    id={`${level}-cabin-height`}
+                    parameter={P.cabinHeight}
+                    label={`${level === "lower" ? "Lower" : "Upper"} cabin height`}
+                    enabled={entry.enabled}
+                    value={cabinHeight(g, level, t)}
+                    max={limits.max}
+                    description={
+                      limits.reason ||
+                      "Floor-to-ceiling clear height. Lower cabin height also determines upper floor elevation and stair space."
+                    }
+                    toggleDisabled={entry.enabled && !limits.canInherit}
+                    toggleDescription={
+                      !limits.canInherit
+                        ? "The train-wide default does not fit. Reduce the default or adjust this car's height or length before disabling its override."
+                        : undefined
+                    }
+                    onToggle={(enabled) =>
+                      d.updateType({
+                        cabinHeights: {
+                          ...t.cabinHeights,
+                          [level]: { enabled, value: entry.value ?? g.cabinHeight },
+                        },
+                      })
+                    }
+                    onChange={(value) =>
+                      d.updateType({
+                        cabinHeights: {
+                          ...t.cabinHeights,
+                          [level]: { enabled: true, value },
+                        },
+                      })
+                    }
+                  />
+                );
+              })}
             <CycleSelect
               id='car-height-mode'
               label='External height'
@@ -803,11 +835,7 @@ export function CarsTab({ designer: d }) {
             )}
             {deck && (
               <>
-                <Numeric
-                  name='doorCount'
-                  value={doors.count}
-                  onChange={(count) => d.updateDoors(deck.id, { count })}
-                />
+                <Numeric name='doorCount' value={doors.count} onChange={(count) => d.updateDoors(deck.id, { count })} />
                 {doors.count > 0 && !(symmetricDoors && doors.count === 1) && (
                   <Numeric
                     name='offset'
@@ -857,31 +885,32 @@ export function CarsTab({ designer: d }) {
             <EndControls designer={d} index={t.symmetric ? 0 : endIndex} />
           </div>
         </ConfigPanel>
-        <ConfigPanel
-          id='car-global-interior'
-          title='Global interior parameters'
-          description='These settings apply to every car type.'
-        >
-          <div className='fields'>
-            {["doorWidth", "aisleWidth", "seatWidth", "seatPitch", "standingDensity"].map((name) => (
-              <GlobalField key={name} designer={d} name={name} />
-            ))}
-            <Toggle
-              id='standing-allowed'
-              label='Allow standing'
-              checked={g.standingAllowed}
-              onChange={(v) => d.updateGlobal("standingAllowed", v)}
-            />
-            <Toggle
-              id='show-standing'
-              label='Show standing space'
-              checked={g.showStanding}
-              onChange={(v) => d.updateGlobal("showStanding", v)}
-            />
-          </div>
-        </ConfigPanel>
       </div>
     </div>
+  );
+}
+
+function SidebarStatValue({ value }) {
+  const container = useRef(null);
+  const measurement = useRef(null);
+  const [wrapped, setWrapped] = useState(false);
+  const text = String(value);
+  useLayoutEffect(() => {
+    const measure = () =>
+      setWrapped(measurement.current.getBoundingClientRect().width > container.current.clientWidth + 0.5);
+    const observer = new ResizeObserver(measure);
+    observer.observe(container.current);
+    observer.observe(measurement.current);
+    measure();
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <dd ref={container} className='sidebar-stat-value'>
+      <span ref={measurement} className='sidebar-stat-measurement' aria-hidden='true'>
+        {text}
+      </span>
+      <span className='sidebar-stat-text'>{wrapped ? text.replaceAll(" · ", "\n") : text}</span>
+    </dd>
   );
 }
 
@@ -920,7 +949,7 @@ export function StatsSidebar({ designer: d, name }) {
   return (
     <aside className='stats-sidebar'>
       <Panel title={name || "Train design"}>
-        <FrontView globals={g} layout={d.layout} />
+        <FrontView globals={g} layouts={design.cars.map((car) => stats.layouts[car.typeId])} />
         <dl className='stat-list'>
           {rows.map(([label, value, help]) => (
             <div key={label} className='stat'>
@@ -928,11 +957,11 @@ export function StatsSidebar({ designer: d, name }) {
                 {label}
                 <Hint label={label}>{help}</Hint>
               </dt>
-              <dd>{value}</dd>
+              <SidebarStatValue value={value} />
             </div>
           ))}
         </dl>
-        <p className='help'>Per car (per set) · min–max train</p>
+        <p className='help'>Per car avr (per set) · min-max train</p>
       </Panel>
     </aside>
   );

@@ -18,6 +18,7 @@ await build({
   packages: "external",
   sourcemap: true,
 });
+await cp(path.join(root, "vendor"), path.join(output, "vendor"), { recursive: true });
 await cp(path.join(root, "src/styles.css"), path.join(output, "src/styles.css"));
 // Include the original gallery and runtime assets, without development tools.
 await mkdir(path.join(output, "prototype-ui"), { recursive: true });
