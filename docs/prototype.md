@@ -123,7 +123,7 @@ Allocate in this order:
 
 Modes that cannot fit length or height are disabled with an explanation. Later edits preserve each type's mode, automatically adjusting dependent geometry in that order. If geometry still cannot fit, constrain the edited value. Shared edits consider all types. JSON loading normalizes dimensions to a feasible design.
 
-Stairs occupy lower/upper floor space. Mid-to-lower stairs span the width. Separate mid-to-lower and mid-to-upper stairs occupy complementary halves, with the remainder of each stair region reserved as occupied. Uniform double-deck and through-upper stairs reserve half the width, leaving the other half as standing floor. Seating bays stop at stair regions; stairs cannot host seats or doors.
+Stairs occupy lower/upper floor space. Mid-to-lower stairs span the width. Separate mid-to-lower and mid-to-upper stairs occupy complementary halves, with the remainder of each stair region reserved as occupied. Uniform double-deck and through-upper stairs use matching footprints on the same side of the lower and upper decks, reserving half the width and leaving the opposite half as empty standing floor. Their top-down graphics use the same straight stair representation as the other configurations. Seating bays stop at stair regions; stairs cannot host seats or doors.
 
 ## Doors, ends and seating
 
@@ -135,7 +135,7 @@ Center doors translates the selected region's door group to the midpoint of its 
 
 Each end has configurable length, occupied/cab appearance, an aisle and a driving-end flag. The whole end is selectable. With an aisle, equal occupied side strips surround a centered passage using the configured gangway width, independently of the seating aisle width. Without an aisle, its full footprint is occupied. End regions cannot overlap, enter doors or cross floor transitions/stairs.
 
-Gangway rules are global and distinguish driving from non-driving ends. An enabled gangway automatically enables its end aisle. Gangways and enabled end passages use the same configured width, and are drawn at the appropriate end/deck. Changing this width updates occupied end strips and standing capacity.
+Gangway rules are global and distinguish driving from non-driving ends. An enabled gangway automatically enables its end aisle. Gangways and enabled end passages use the same configured width, and are drawn at the appropriate end/deck. Changing this width updates occupied end strips and standing capacity. Gangways extend by half the configured inter-car gap beyond each end in both top-down and side views. Side-view gangways run from the relevant cabin floor to its ceiling, respect lower/upper cabin height overrides, and use the occupied-area color. Uniform double-deck cars use the lower cabin; through-upper-deck cars use the upper cabin; other configurations use the mid-floor cabin.
 
 Seating bays have independent sides with empty, occupied, longitudinal, transverse or box arrangements. Occupied width is configurable. Seats per transverse row and facing direction are editable. Clicking outside the plan's selectable regions and associated configuration panels deselects and cancels copy mode. No section labels are displayed.
 
@@ -172,3 +172,5 @@ Presets are `{version: 2, name, invalid, design}`. Save/load/import/export prese
 Missing settings use defaults. Invalid JSON, non-finite/wrong setting types, unknown enums, duplicate IDs and missing type references are rejected before replacing the design. Finite out-of-range values are constrained, with feedback. Saving a name replaces it; import applies without implicitly adding to the named library. View selections, copy mode, panel state and chart inspection are not saved.
 
 Run `npm test`, `npm run typecheck`, `npm run test:ui` and `npm run build`. The tests cover the seating solver, all deck modes, constraints, symmetry, occupancy, orientation, aggregation, numeric controls, editing state and JSON validation/storage. The browser app remains a geometric prototype, with no game integration.
+
+Exploded set navigators use borderless, adjoining car buttons with the existing hover and selection backgrounds. Each SVG covers exactly its car length including half the inter-car gap at each end, so adjacent car bodies and gaps share one physical scale in Fit all and Standard size modes. A common frame aligns side profiles on a continuous full-width rail and top-down plans on the centerline of the lower displayed deck. Both reserves these two frames independently, including empty upper-deck space beside single-deck cars. Car name labels align above the diagrams. Selected instances have no additional outer outline in either tab's navigator; keyboard focus indicators remain.

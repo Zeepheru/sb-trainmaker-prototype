@@ -169,12 +169,17 @@ export function SetNavigator({ designer: d, view = "simplified", fitAll = true, 
     return () => element.removeEventListener("wheel", wheel);
   }, [fitAll]);
   const { design } = d;
+  const layouts = design.cars.map((car) => d.stats.layouts[car.typeId]);
+  const setFrame = {
+    profileHeight: Math.max(...layouts.map((layout) => layout.height)),
+    hasUpper: layouts.some((layout) => layout.decks.some((deck) => deck.level === "upper")),
+  };
   return (
     <div
       className={`set-navigator ${view === "simplified" ? "simplified" : "exploded"} ${fitAll ? "fit-all" : "standard-size"}`}
       data-view={view}
       ref={scroller}
-      style={{ gap: fitAll ? `${Math.min(8, 60 / design.cars.length)}px` : undefined }}
+      style={{ gap: view !== "simplified" ? 0 : fitAll ? `${Math.min(8, 60 / design.cars.length)}px` : undefined }}
     >
       {editable && (
         <Button
@@ -246,7 +251,14 @@ export function SetNavigator({ designer: d, view = "simplified", fitAll = true, 
                 {driving[1] ? " ▶" : ""}
               </span>
               {view !== "simplified" && (
-                <TrainBlueprint globals={design.globals} layout={layout} reversed={car.reversed} view={view} readOnly />
+                <TrainBlueprint
+                  globals={design.globals}
+                  layout={layout}
+                  reversed={car.reversed}
+                  view={view}
+                  setFrame={setFrame}
+                  readOnly
+                />
               )}
             </Button>
           </div>

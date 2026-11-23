@@ -111,11 +111,39 @@ function deckBounds(deck, length) {
 }
 function drawProfile(g, layout, reversed) {
   const L = layout.physicalLength;
+  const railInset = g.interCarGap / 2;
   const wheel = wheelGeometry(g);
   return (
     <>
       <g transform={reversed ? `translate(${L} 0) scale(-1 1)` : undefined}>
+        {layout.ends.filter((end) => end.gangway && railInset > 0).map((end) => {
+          const deck = layout.decks.find((deck) =>
+            deck.level === end.level &&
+            (end.index === 0 ? deck.start <= A.wall + 1e-6 : deck.end >= L - A.wall - 1e-6),
+          );
+          const x = end.index === 0 ? -railInset : L;
+          const y = layout.height - deck.elevation - deck.cabinHeight;
+          return (
+            <g key={end.index}>
+              <rect
+                data-side-gangway
+                data-end={end.index}
+                x={x}
+                y={y}
+                width={railInset}
+                height={deck.cabinHeight}
+                fill='var(--diagram-occupied)'
+                stroke='none'
+              />
+              <path
+                d={`M${x} ${y} h${railInset} M${x} ${y + deck.cabinHeight} h${railInset}`}
+                fill='none'
+              />
+            </g>
+          );
+        })}
         <rect
+          data-side-body
           x='0'
           y='0'
           width={L}
@@ -176,7 +204,7 @@ function drawProfile(g, layout, reversed) {
             fill='var(--diagram-occupied)'
           />
         ))}
-        <line data-rail-top x1='0' x2={L} y1={layout.height} y2={layout.height} />
+        <line data-rail-top x1={-railInset} x2={L + railInset} y1={layout.height} y2={layout.height} />
       </g>
       <text x={L / 2} y={layout.height + 0.4}>
         {L.toFixed(2)} m body · {layout.height.toFixed(2)} m high
@@ -348,8 +376,9 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
                 {[-1, 1].map((side) => (
                   <line
                     key={side}
-                    x1={e.index === 0 ? -0.25 : L}
-                    x2={e.index === 0 ? 0 : L + 0.25}
+                    data-top-gangway
+                    x1={e.index === 0 ? -g.interCarGap / 2 : L}
+                    x2={e.index === 0 ? 0 : L + g.interCarGap / 2}
                     y1={(W + side * g.gangwayWidth) / 2}
                     y2={(W + side * g.gangwayWidth) / 2}
                   />
@@ -394,11 +423,8 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
               />
             ))}
             <path
-              d={
-                s.turn
-                  ? `M .1 ${s.height * 0.7} H ${s.width * 0.65} V ${s.height * 0.25}`
-                  : `M .1 ${s.height / 2} H ${s.width - 0.1}`
-              }
+              d={`M .1 ${s.height / 2} H ${s.width - 0.1}`}
+              fill='none'
               strokeWidth='.05'
             />
           </g>
@@ -437,12 +463,19 @@ export function TrainBlueprint({
   view = "top-down",
   reversed = false,
   readOnly = false,
+  setFrame,
 }) {
   const id = useId().replace(/:/g, "");
   const L = layout.physicalLength,
     W = g.width;
-  const planHeight = layout.decks.some((d) => d.level === "upper") ? 2 * W + 0.9 : W;
-  const profileHeight = layout.height + 0.6;
+  const hasUpper = layout.decks.some((d) => d.level === "upper");
+  const planHeight = (setFrame?.hasUpper ?? hasUpper) ? 2 * W + 0.9 : W;
+  const profileHeight = (setFrame?.profileHeight ?? layout.height) + 0.6;
+  const bodyOffset = setFrame ? g.interCarGap / 2 : 0;
+  const horizontalPadding = Math.max(0.45, g.interCarGap / 2);
+  const profileOffset = setFrame ? setFrame.profileHeight - layout.height : 0;
+  // Single-deck plans occupy the lower row when shown beside double-deck cars.
+  const lowerRowOffset = setFrame?.hasUpper && !hasUpper ? W + 0.9 : 0;
   const planOffset = view === "both" ? profileHeight + 0.7 : 0;
   const height = view === "side-on" ? profileHeight : planOffset + planHeight;
   const label =
@@ -455,7 +488,10 @@ export function TrainBlueprint({
     <div className='blueprint-scroll'>
       <svg
         className={`train-plan drawing ${view === "side-on" ? "profile-plan" : view === "both" ? "both-plan" : ""}`}
-        viewBox={`-.45 -.45 ${L + 0.9} ${height + 0.9}`}
+        viewBox={setFrame
+          ? `0 -.45 ${L + g.interCarGap} ${height + 0.9}`
+          : `${-horizontalPadding} -.45 ${L + 2 * horizontalPadding} ${height + 0.9}`}
+        data-set-diagram={setFrame ? true : undefined}
         role={view === "side-on" ? "img" : "group"}
         aria-label={label}
         data-interior-view={view}
@@ -463,6 +499,7 @@ export function TrainBlueprint({
         {view !== "top-down" && (
           <g
             data-view='side-on'
+            transform={setFrame ? `translate(${bodyOffset} ${profileOffset})` : undefined}
             role={view === "both" ? "img" : undefined}
             aria-label={view === "both" ? "Car side profile with floor elevations and doors" : undefined}
           >
@@ -471,7 +508,7 @@ export function TrainBlueprint({
         )}
         {view !== "side-on" && (
           <g
-            transform={`translate(0 ${planOffset})`}
+            transform={`translate(${bodyOffset} ${planOffset + lowerRowOffset})`}
             data-view='top-down'
             role={view === "both" ? "group" : undefined}
             aria-label={view === "both" ? "Car interior plan" : undefined}

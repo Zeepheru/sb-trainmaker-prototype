@@ -731,12 +731,26 @@ summary:focus-visible {
   border-radius: 4px;
   font-size: 12px;
 }
-.car-instance.current {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 1px;
+/* Every exploded car uses the same vertical frame and a proportional width. */
+.set-navigator.exploded .car-instance {
+  justify-content: flex-start;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
-.set-navigator[data-view="side-on"] .car-instance {
-  justify-content: space-between;
+.set-navigator.exploded .car-name {
+  flex: none;
+  height: 16px;
+  line-height: 16px;
+}
+.set-navigator.exploded .blueprint-scroll {
+  width: 100%;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.set-navigator.exploded .train-plan {
+  max-height: none;
 }
 .car-name {
   overflow: hidden;

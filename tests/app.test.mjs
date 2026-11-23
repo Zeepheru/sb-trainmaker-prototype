@@ -769,7 +769,7 @@ test("wheel cores use mid-floor underside clearance and touch the rail independe
       Object.assign(raw.carTypes[0], { mode, length: 30 });
       const design = normalizeDesign(raw);
       const layout = calculateCar(design.globals, design.carTypes[0]);
-      const radius = (0.75 * (midFloorHeight - GEOMETRY.floor)) / 2;
+      const radius = (0.7 * (midFloorHeight - GEOMETRY.floor)) / 2;
       const front = all(FrontView({ globals: design.globals, layouts: [layout] }));
       const side = all(
         harness(() => TrainBlueprint({ globals: design.globals, layout, view: "side-on" })).render(),
@@ -823,7 +823,7 @@ test("side body includes the lowest floor thickness; front body uses the over-wh
     const profile = all(
       harness(() => TrainBlueprint({ globals: d.globals, layout, view: "side-on" })).render(),
     );
-    const body = profile.find((n) => n.type === "rect");
+    const body = profile.find((n) => n.props?.["data-side-body"]);
     assert.ok(Math.abs(body.props.height - interiorY - GEOMETRY.floor) < 1e-7);
     assert.ok(profile.some((n) => n.type === "line" && n.props.y1 === interiorY && n.props.y2 === interiorY));
     const frontBody = front.find((n) => n.props?.["data-front-body"]);
@@ -1000,4 +1000,112 @@ test("set front view ignores editor selection and outlines only cars in set orde
   assert.equal(lines.length, 1);
   assert.equal(lines[0].props.y1, lines[0].props.y2);
   assert.equal(lines[0].props.x2, g.width);
+});
+
+test("exploded set views share independent rail and lower-plan frames with symmetric physical gaps", () => {
+  const h = designerHarness();
+  h.get().updateGlobal("maxHeight", 7);
+  h.get().updateGlobal("interCarGap", 0.6);
+  h.get().updateType({ length: 18, heightMode: "custom", externalHeight: 3.6 });
+  h.get().addType();
+  h.get().updateType({ length: 26, mode: "double", heightMode: "custom", externalHeight: 5.3 });
+  h.get().addInstance(1);
+  h.get().changeInstance({ typeId: "type-2", reversed: true });
+  h.get().addType();
+  h.get().updateType({ heightMode: "custom", externalHeight: 6.5 });
+  const d = h.get();
+  for (const view of ["side-on", "top-down", "both"]) {
+    for (const fitAll of [false, true]) {
+      const nav = harness(() => SetNavigator({ designer: d, view, fitAll, editable: true })).render();
+      assert.equal(nav.props.style.gap, 0);
+      const diagrams = all(nav).filter(n => n.type === TrainBlueprint);
+      assert.equal(diagrams.length, 2);
+      const rails = [], centers = [], frames = [];
+      for (const diagram of diagrams) {
+        const { globals: g, layout, setFrame } = diagram.props;
+        assert.equal(setFrame.profileHeight, 5.3, "unused taller types do not affect the frame");
+        assert.equal(setFrame.hasUpper, true);
+        const tree = all(harness(() => TrainBlueprint(diagram.props)).render());
+        const svg = tree.find(n => n.type === "svg");
+        const [x, y, width, height] = svg.props.viewBox.split(" ").map(Number);
+        assert.equal(x, 0);
+        assert.ok(Math.abs(width - layout.physicalLength - g.interCarGap) < 1e-7);
+        frames.push(height);
+        const translation = (group) => group.props.transform.match(/translate\(([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number);
+        if (view !== "top-down") {
+          const profile = tree.find(n => n.props?.["data-view"] === "side-on");
+          const [dx, dy] = translation(profile);
+          const rail = all(profile).find(n => n.props?.["data-rail-top"]);
+          assert.equal(dx, g.interCarGap / 2);
+          assert.ok(Math.abs(dx + rail.props.x1) < 1e-7);
+          assert.ok(Math.abs(dx + rail.props.x2 - width) < 1e-7);
+          rails.push(dy + rail.props.y1);
+        }
+        if (view !== "side-on") {
+          const plan = tree.find(n => n.props?.["data-view"] === "top-down");
+          const [dx, dy] = translation(plan);
+          assert.equal(dx, g.interCarGap / 2);
+          const hasUpper = layout.decks.some(deck => deck.level === "upper");
+          centers.push(dy + (hasUpper ? g.width + 0.9 : 0) + g.width / 2);
+        }
+      }
+      assert.ok(frames.every(height => height === frames[0]));
+      assert.ok(rails.every(y => Math.abs(y - rails[0]) < 1e-7));
+      assert.ok(centers.every(y => Math.abs(y - centers[0]) < 1e-7));
+    }
+  }
+});
+
+test("side-view gangways follow each end's visibility, deck and local cabin height", () => {
+  for (const mode of Object.keys(DECK_MODES)) {
+    for (const [drivingGangway, nonDrivingGangway] of [[true, false], [false, true], [true, true], [false, false]]) {
+      const raw = initialDesign();
+      Object.assign(raw.globals, { maxHeight: 7, drivingGangway, nonDrivingGangway });
+      Object.assign(raw.carTypes[0], { mode, length: 30, symmetric: false, cabinHeights: {
+        lower: { enabled: true, value: 2.4 },
+        upper: { enabled: true, value: 1.9 },
+      } });
+      raw.carTypes[0].ends[0].driving = true;
+      const d = normalizeDesign(raw), g = d.globals;
+      const layout = calculateCar(g, d.carTypes[0]);
+      const expectedLevel = mode === "upper-through" ? "upper" : mode === "double-uniform" ? "lower" : "mid";
+      const floor = layout.decks.find(deck => deck.level === expectedLevel).elevation;
+      const cabinHeight = expectedLevel === "upper" ? 1.9 : expectedLevel === "lower" ? 2.4 : g.cabinHeight;
+      for (const view of ["side-on", "both"]) {
+        for (const reversed of [false, true]) {
+          const tree = all(harness(() => TrainBlueprint({ globals: g, layout, view, reversed })).render());
+          const gangways = tree.filter(n => n.props?.["data-side-gangway"]);
+          assert.deepEqual(gangways.map(n => n.props["data-end"]),
+            [drivingGangway ? 0 : null, nonDrivingGangway ? 1 : null].filter(index => index !== null));
+          for (const gangway of gangways) {
+            assert.equal(gangway.props.width, g.interCarGap / 2);
+            assert.equal(gangway.props.x, gangway.props["data-end"] === 0 ? -g.interCarGap / 2 : layout.physicalLength);
+            assert.equal(gangway.props.height, cabinHeight);
+            assert.equal(gangway.props.y, layout.height - floor - cabinHeight);
+            assert.equal(gangway.props.fill, "var(--diagram-occupied)");
+          }
+        }
+      }
+    }
+  }
+});
+
+test("both gangway views extend by half the configured gap, including a zero gap", () => {
+  for (const gap of [0, 0.3, 1]) {
+    const raw = initialDesign();
+    raw.globals.interCarGap = gap;
+    raw.globals.drivingGangway = raw.globals.nonDrivingGangway = true;
+    const d = normalizeDesign(raw);
+    const layout = calculateCar(d.globals, d.carTypes[0]);
+    const tree = all(harness(() => TrainBlueprint({ globals: d.globals, layout, view: "both" })).render());
+    const side = tree.filter(n => n.props?.["data-side-gangway"]);
+    assert.equal(side.length, gap === 0 ? 0 : 2);
+    for (const rect of side) assert.equal(rect.props.width, gap / 2);
+    const top = tree.filter(n => n.props?.["data-top-gangway"]);
+    assert.equal(top.length, 4);
+    for (const line of top) assert.ok(Math.abs(line.props.x2 - line.props.x1 - gap / 2) < 1e-7);
+    const bounds = tree.find(n => n.type === "svg").props.viewBox.split(" ").map(Number);
+    assert.ok(bounds[0] <= -gap / 2);
+    assert.ok(bounds[0] + bounds[2] >= layout.physicalLength + gap / 2);
+  }
 });

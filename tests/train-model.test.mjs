@@ -392,3 +392,36 @@ test("train-wide changes preserve local heights and cannot invalidate inherited 
   assert.equal(d.carTypes[0].cabinHeights.lower.value, 2.4);
   assert.ok(calculateCar(d.globals, d.carTypes[0]).height <= d.globals.maxHeight + 1e-6);
 });
+
+test("through-deck stairs share the same footprint on both decks and preserve the opposite half for standing", () => {
+  for (const mode of ["double-uniform", "upper-through"]) {
+    for (const width of [2.2, 2.8, 3.6]) {
+      for (const symmetric of [true, false]) {
+        let d = modeDesign(mode);
+        d.globals.width = width;
+        d.carTypes[0].symmetric = symmetric;
+        d.carTypes[0].offsets[1] = 4;
+        d = normalizeDesign(d);
+        const layout = calculateCar(d.globals, d.carTypes[0]);
+        const lower = layout.stairs.filter(s => s.level === "lower");
+        assert.equal(lower.length, 2);
+        for (const stair of lower) {
+          const upper = layout.stairs.find(s => s.level === "upper" && s.front === stair.front);
+          for (const key of ["x", "y", "width", "height"]) close(upper[key], stair[key]);
+          close(stair.height, (width - 2 * A.wall) / 2);
+          for (const level of ["lower", "upper"]) {
+            const freeHalf = { x: stair.x, y: stair.y === A.wall ? width / 2 : A.wall,
+              width: stair.width, height: stair.height };
+            const exclusions = [
+              ...layout.blocked.filter(r => r.level === level),
+              ...layout.sections.filter(s => s.level === level).flatMap(s => s.occupied),
+            ];
+            const remaining = subtractRectangles([freeHalf], exclusions);
+            close(remaining.reduce((area, r) => area + r.width * r.height, 0), freeHalf.width * freeHalf.height);
+          }
+        }
+        assert.notEqual(lower[0].y, lower[1].y, "front and rear retain their existing opposite sides");
+      }
+    }
+  }
+});

@@ -113,7 +113,9 @@ function deckGeometry(
     complementary = false,
   ) => {
     const up = level !== "upper";
-    const y = full || (up ? front : !front) ? A.wall : g.width / 2;
+    const betweenDecks = t.mode === "double-uniform" || t.mode === "upper-through";
+    const firstSide = up || betweenDecks ? front : !front;
+    const y = full || firstSide ? A.wall : g.width / 2;
     const height = full ? w : w / 2;
     stairs.push({
       level,
@@ -122,7 +124,7 @@ function deckGeometry(
       width: run,
       height,
       up,
-      turn: t.mode === "double-uniform" || t.mode === "upper-through",
+      turn: betweenDecks,
       front,
       targetElevation:
         t.mode === "double-uniform" || t.mode === "upper-through"
