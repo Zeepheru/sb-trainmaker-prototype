@@ -17,10 +17,9 @@ export const GEOMETRY = {
   minStairRun: 0.6,
 };
 
-export function wheelGeometry(g: Pick<GlobalConfig, "midFloorHeight">) {
+export function wheelGeometry(diameter = 650) {
   return {
-    // Core diameter is 70% of underside clearance; flanges are visual additions.
-    radius: (0.7 * (g.midFloorHeight - GEOMETRY.floor)) / 2,
+    radius: diameter / 2000,
     treadWidth: 0.19,
     flangeWidth: 0.06,
     flangeDepth: 0.08,
@@ -70,7 +69,7 @@ export const DESIGN_PARAMETERS = {
 };
 export const DECK_MODES: Record<DeckMode, string> = {
   uniform: "Uniform deck",
-  low: "Low floor",
+  low: "Partial low floor",
   double: "One double-deck section",
   "double-two": "Two double-deck sections",
   "double-uniform": "Uniform double deck",
@@ -101,6 +100,7 @@ export const DEFAULT_GLOBALS: GlobalConfig = {
     keyof typeof globalParameters,
     number
   >),
+  uniformLowFloor: false,
   lowerFloorHeight: null,
   standingAllowed: true,
   showStanding: true,
@@ -128,6 +128,11 @@ export function newCarType(id = "type-1", name = "Car type 1"): CarType {
 }
 export function newDesign(): Design {
   return {
+    bogies: {
+      diameter: 650, axles: 2, wheelbase: 2, mode: "standard", alignment: "offset",
+      offset: 2.5, centerDistance: 14.7, frontOffset: 2.5, rearOffset: 2.5,
+      rearOverride: false, rearInitialized: false, count: 2, articulatedAxles: 2,
+    },
     globals: { ...DEFAULT_GLOBALS },
     carTypes: [newCarType()],
     cars: [{ id: "car-1", typeId: "type-1", reversed: false }],

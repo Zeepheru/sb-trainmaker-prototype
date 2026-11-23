@@ -54,7 +54,7 @@ export function App({ standalone = true } = {}) {
               role='tablist'
               aria-label='Train configuration'
               onKeyDown={(e) => {
-                const enabled = tabs.filter((t) => t !== "Errors");
+                const enabled = tabs.filter((t) => t !== "Errors" || designer.errors.length > 0);
                 const current = enabled.indexOf(tab);
                 const index =
                   e.key === "Home"
@@ -82,7 +82,8 @@ export function App({ standalone = true } = {}) {
                   aria-selected={name === tab}
                   aria-controls={"panel-" + name}
                   tabIndex={name === tab ? 0 : -1}
-                  disabled={name === "Errors"}
+                  disabled={name === "Errors" && designer.errors.length === 0}
+                  className={name === "Errors" && designer.errors.length > 0 ? "error-tab" : undefined}
                   variant={name === tab ? "default" : "outline"}
                   size='sm'
                   onClick={() => setTab(name)}
@@ -97,6 +98,22 @@ export function App({ standalone = true } = {}) {
               {tab === "Cars" && <CarsTab designer={designer} />}
               {tab === "Performance" && <PerformanceTab designer={designer} />}
               {tab === "Cost" && <CostTab designer={designer} />}
+              {tab === "Errors" && (
+                <div id='design-errors' className='tab-stack'>
+                  {designer.errorGroups.length ? designer.errorGroups.map((group) => (
+                    <ConfigPanel
+                      key={group.id}
+                      id={`errors-${group.id}`}
+                      title={`${group.title} (${group.errors.length})`}
+                    >
+                      <ul className='design-errors'>
+                        {group.errors.map((error) => <li key={error}>{error}</li>)}
+                      </ul>
+                    </ConfigPanel>
+                  )) : <p className='help'>No design errors.</p>}
+                  <p className='help'>Invalid designs can be saved and exported as drafts.</p>
+                </div>
+              )}
               {tab === "Debug" && (
                 <ConfigPanel id='debug-storage' title='Browser saved designs'>
                   {presets.presets.length ? (

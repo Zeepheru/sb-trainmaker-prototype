@@ -841,3 +841,10 @@ summary:focus-visible {
   .override-field .field-label { flex-basis: calc(100% - 42px); }
   .override-field .number-control { margin-left: auto; }
 }
+
+:root { --diagram-error: #b42318; }
+.dark { --diagram-error: #ff8278; }
+.set-bogie-layer { position: absolute; z-index: 1; pointer-events: none; overflow: visible; max-width: none; }
+.error-tab, .design-errors { color: var(--diagram-error); }
+.design-errors { padding-left: 20px; font-size: 12px; }
+.design-errors li + li { margin-top: 8px; }

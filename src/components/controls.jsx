@@ -247,7 +247,7 @@ export function Field({
   const upper = max ?? p.max;
   const help = [
     description,
-    `Range: ${Number(lower.toFixed(2))}–${Number(upper.toFixed(2))} ${p.unit}. Step: ${p.step} ${p.unit}.`,
+    `Range: ${Number(lower.toFixed(6))}–${Number(upper.toFixed(6))} ${p.unit}. Step: ${p.step} ${p.unit}.`,
     p.coarseStep !== undefined && `Hold Shift for ${p.coarseStep} ${p.unit} steps.`,
   ]
     .filter(Boolean)

@@ -1,3 +1,4 @@
+import { calculateBogies, normalizeBogies } from "./bogies.ts";
 import { ASSUMPTIONS, DEFAULTS, DEFAULT_SECTION } from "./config.ts";
 import {
   DEFAULT_GLOBALS,
@@ -35,7 +36,9 @@ export const upperElevation = (g: GlobalConfig, mode: DeckMode, t?: CarType) =>
   lowerElevation(g, mode) + cabinHeight(g, "lower", t) + A.deck;
 export const isDouble = (mode: DeckMode) => mode !== "uniform" && mode !== "low";
 export function minimumHeight(g: GlobalConfig, mode: DeckMode, t?: CarType): number {
-  const midCeiling = mode === "upper-through" || mode === "double-uniform"
+  if (g.uniformLowFloor) return round(lowFloor(g) + g.cabinHeight + A.roof);
+  const midCeiling = mode === "upper-through" || mode === "double-uniform" ||
+    (mode === "low" && t && t.offsets[0] <= A.wall && t.offsets[1] <= A.wall)
     ? 0 : g.midFloorHeight + g.cabinHeight;
   const mainCeiling = isDouble(mode)
     ? upperElevation(g, mode, t) + cabinHeight(g, "upper", t)
@@ -61,15 +64,17 @@ function runs(g: GlobalConfig, mode: DeckMode, t?: CarType) {
 }
 export function minimumBodyLength(g: GlobalConfig, mode: DeckMode, t?: CarType): number {
   const r = runs(g, mode, t).max;
+  const endLength = ["low", "double", "double-two"].includes(mode) ? 0 : A.minEndDeck;
   return round(
     mode === "uniform"
       ? P.length.min - g.interCarGap
       : mode === "double-two"
-        ? 2 * (A.minEndDeck + A.wall) + 4 * r + 2 * A.minDeck + A.minEndDeck
-        : 2 * (A.minEndDeck + A.wall) + 2 * r + A.minDeck,
+        ? 2 * (endLength + A.wall) + 4 * r + 2 * A.minDeck + A.minEndDeck
+        : 2 * (endLength + A.wall) + 2 * r + A.minDeck,
   );
 }
 export function modeUnavailable(g: GlobalConfig, t: CarType, mode: DeckMode): string {
+  if (g.uniformLowFloor && mode !== "uniform") return "Uniform low floor uses one continuous low deck.";
   if (minimumHeight(g, mode, t) > g.maxHeight + EPS)
     return `Requires at least ${minimumHeight(g, mode, t).toFixed(2)} m external height.`;
   const length = minimumBodyLength(g, mode, t) + g.interCarGap;
@@ -137,7 +142,7 @@ function deckGeometry(
     if (complementary)
       blocked.push({ level, x, y: y === A.wall ? g.width / 2 : A.wall, width: run, height: w / 2 });
   };
-  if (t.mode === "uniform") span("mid", A.wall, L - A.wall);
+  if (t.mode === "uniform") span(g.uniformLowFloor ? "lower" : "mid", A.wall, L - A.wall);
   else if (t.mode === "double-uniform") {
     const front = t.offsets[0],
       rear = L - t.offsets[1] - r.through;
@@ -157,10 +162,10 @@ function deckGeometry(
     const intervals =
       t.mode === "double-two"
         ? [
-            [t.offsets[0], t.offsets[1]],
-            [L - t.offsets[3], L - t.offsets[2]],
+            [Math.max(A.wall, t.offsets[0]), t.offsets[1]],
+            [L - t.offsets[3], Math.min(L - A.wall, L - t.offsets[2])],
           ]
-        : [[t.offsets[0], L - t.offsets[1]]];
+        : [[Math.max(A.wall, t.offsets[0]), Math.min(L - A.wall, L - t.offsets[1])]];
     if (t.mode === "upper-through") span("upper", A.wall, L - A.wall);
     let cursor = A.wall;
     for (const [s, e] of intervals) {
@@ -193,10 +198,12 @@ function normalizedOffsets(g: GlobalConfig, t: CarType): number[] {
     r = runs(g, t.mode, t).max;
   const values = [0, 1, 2, 3].map((i) => (Number.isFinite(t.offsets[i]) ? t.offsets[i] : 2));
   if (t.mode === "uniform") return values;
-  const min = A.minEndDeck + A.wall;
+  const partial = ["low", "double", "double-two"].includes(t.mode);
+  const min = (partial ? 0 : A.minEndDeck) + A.wall;
+  const finish = (values: number[]) => values.map(v => round(partial && Math.abs(v - A.wall) < EPS ? 0 : v));
   if (t.mode === "double-two") {
     const segment = 2 * r + A.minDeck;
-    const a = clamp(values[0], min, L - min - 2 * segment - A.minEndDeck);
+    const a = clamp(Math.max(min, values[0]), min, L - min - 2 * segment - A.minEndDeck);
     const b = clamp(values[1], a + segment, L - min - segment - A.minEndDeck);
     const c = t.symmetric ? a : clamp(values[2], min, L - b - A.minEndDeck - segment);
     const d = t.symmetric ? b : clamp(values[3], c + segment, L - b - A.minEndDeck);
@@ -204,20 +211,20 @@ function normalizedOffsets(g: GlobalConfig, t: CarType): number[] {
     if (t.symmetric) {
       const end = Math.min(b, (L - A.minEndDeck) / 2);
       const start = Math.min(a, end - segment);
-      return [start, end, start, end].map(round);
+      return finish([start, end, start, end]);
     }
-    return [a, b, c, d].map(round);
+    return finish([a, b, c, d]);
   }
   if (t.mode === "double-uniform") {
     const max = L - min - 2 * r - A.minDeck;
-    const a = clamp(values[0], min, t.symmetric ? max / 2 + min / 2 : max);
+    const a = clamp(Math.max(min, values[0]), min, t.symmetric ? max / 2 + min / 2 : max);
     const b = t.symmetric ? a : clamp(values[1], min, L - a - 2 * r - A.minDeck);
-    return [a, b, values[2], values[3]].map(round);
+    return finish([a, b, values[2], values[3]]);
   }
   const budget = L - 2 * r - A.minDeck;
-  const a = clamp(values[0], min, t.symmetric ? budget / 2 : budget - min);
+  const a = clamp(Math.max(min, values[0]), min, t.symmetric ? budget / 2 : budget - min);
   const b = t.symmetric ? a : clamp(values[1], min, budget - a);
-  return [a, b, values[2], values[3]].map(round);
+  return finish([a, b, values[2], values[3]]);
 }
 const mirroredConfig = (config: SectionConfig): SectionConfig => ({
   ...config,
@@ -252,8 +259,8 @@ export function calculateCar(g: GlobalConfig, t: CarType, preferredKey?: string)
     doorSettings: Record<string, DoorSettings> = {};
   const sections: DeckSection[] = [],
     ends: CarLayout["ends"] = [];
-  const endLevel: DeckLevel =
-    t.mode === "upper-through" ? "upper" : t.mode === "double-uniform" ? "lower" : "mid";
+  const baseEndLevel: DeckLevel =
+    g.uniformLowFloor ? "lower" : t.mode === "upper-through" ? "upper" : t.mode === "double-uniform" ? "lower" : "mid";
   for (const deck of decks.filter((d) => d.level !== "upper")) {
     const obstructions = stairs.filter(
       (s) => s.level === deck.level && s.x >= deck.start - EPS && s.x + s.width <= deck.end + EPS,
@@ -314,11 +321,10 @@ export function calculateCar(g: GlobalConfig, t: CarType, preferredKey?: string)
     const config = { ...t.ends[index] };
     const gangway = config.driving ? g.drivingGangway : g.nonDrivingGangway;
     if (gangway) config.aisle = true;
-    const ownDeck = decks.find(
-      (d) =>
-        d.level === endLevel &&
-        (index === 0 ? d.start <= A.wall + EPS : d.end >= physicalLength - A.wall - EPS),
-    )!;
+    const atEnd = (d: DeckSpan) => index === 0 ? d.start <= A.wall + EPS : d.end >= physicalLength - A.wall - EPS;
+    const ownDeck = decks.find(d => d.level === baseEndLevel && atEnd(d)) ??
+      decks.find(d => d.level === "lower" && atEnd(d))!;
+    const endLevel = ownDeck.level;
     const boundaries = [
       ...doors
         .filter((d) => d.level === endLevel)
@@ -524,7 +530,10 @@ export function normalizeDesign(input: Design): Design {
       );
     }
   }
-  g.lowerFloorHeight =
+  if (g.uniformLowFloor) {
+    g.lowerFloorHeight ??= P.lowerFloorHeight.default;
+    for (const t of design.carTypes) t.mode = "uniform";
+  } else g.lowerFloorHeight =
     g.lowerFloorHeight === null ? null : Math.min(g.lowerFloorHeight, g.midFloorHeight - 0.1);
   if (design.carTypes.some((t) => t.mode !== "uniform") && g.lowerFloorHeight === null)
     g.lowerFloorHeight = Math.min(P.lowerFloorHeight.default, g.midFloorHeight - 0.1);
@@ -551,10 +560,11 @@ export function normalizeDesign(input: Design): Design {
   }
   g.maxHeight = Math.max(g.maxHeight, ...design.carTypes.map((t) => minimumHeight(g, t.mode, t)));
   for (const t of design.carTypes) {
-    t.length = round(
+    const minimumLength = minimumBodyLength(g, t.mode, t) + g.interCarGap;
+    t.length = round(Math.abs(t.length - minimumLength) < EPS ? minimumLength :
       Math.max(
         clamp(Math.round(t.length / P.length.step) * P.length.step, P.length.min, P.length.max),
-        minimumBodyLength(g, t.mode, t) + g.interCarGap,
+        minimumLength,
       ),
     );
     t.offsets = normalizedOffsets(g, t);
@@ -579,6 +589,7 @@ export function normalizeDesign(input: Design): Design {
     )
       car.reversed = i === 0 ? !t.ends[0].driving : t.ends[0].driving;
   }
+  normalizeBogies(design);
   return design;
 }
 export function initialDesign(): Design {
@@ -589,6 +600,18 @@ export function editGlobal(
   key: keyof GlobalConfig,
   value: GlobalConfig[keyof GlobalConfig],
 ): Design {
+  if (key === "uniformLowFloor") {
+    const next = structuredClone(before);
+    next.globals.uniformLowFloor = Boolean(value);
+    for (const t of next.carTypes) t.mode = "uniform";
+    if (value) next.bogies.diameter = Math.min(next.bogies.diameter, 800);
+    else {
+      const required = 1.25 * next.bogies.diameter / 1000 + A.floor;
+      next.globals.midFloorHeight = round(Math.max(P.midFloorHeight.min,
+        Math.ceil((required - EPS) / P.midFloorHeight.step) * P.midFloorHeight.step));
+    }
+    return normalizeDesign(next);
+  }
   if (key === "lowerFloorHeight" && value === null && before.carTypes.some((t) => t.mode !== "uniform"))
     return before;
   const feasible = (g: GlobalConfig) =>
@@ -674,6 +697,7 @@ export function setStatistics(design: Design) {
     key: "seats" | "standingPassengers" | "totalPassengers" | "standingArea" | "floorArea" | "occupiedArea",
   ) => design.cars.reduce((n, c) => n + layouts[c.typeId][key], 0);
   return {
+    bogies: calculateBogies(design, layouts),
     cars: design.cars.length,
     length: design.cars.reduce((n, c) => n + design.carTypes.find((t) => t.id === c.typeId)!.length, 0),
     seats: sum("seats"),

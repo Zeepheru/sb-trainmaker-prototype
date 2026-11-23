@@ -1,3 +1,4 @@
+import { editBogies } from "../bogies.ts";
 import { useState } from "react";
 import {
   calculateCar,
@@ -9,7 +10,7 @@ import {
   normalizeDesign,
   setStatistics,
 } from "../train-model.ts";
-import type { CarType, Design, DesignPreset, GlobalConfig } from "../design.ts";
+import type { BogieConfig, CarType, Design, DesignPreset, GlobalConfig } from "../design.ts";
 import type { SectionConfig } from "../types.ts";
 
 export type Selection = { kind: "section"; key: string } | { kind: "end"; index: 0 | 1 } | null;
@@ -26,6 +27,9 @@ export function useDesigner() {
     selected?.kind === "section" ? layout.sections.find((s) => s.key === selected.key) : undefined;
   const end = selected?.kind === "end" ? layout.ends[selected.index] : undefined;
   const stats = setStatistics(design);
+  const errorGroups = [
+    { id: "bogies", title: "Bogies", errors: stats.bogies.errors },
+  ].filter((group) => group.errors.length > 0);
   const commit = (next: Design) => setDesign(normalizeDesign(next));
   const uid = (prefix: string, used: { id: string }[]) => {
     let n = 1;
@@ -130,6 +134,12 @@ export function useDesigner() {
     if (!instanceId || design.cars.length === 1) return;
     const next = structuredClone(design);
     next.cars = next.cars.filter((c) => c.id !== instanceId);
+    if (next.bogies.mode === "jacobs" && next.cars.length === 1) {
+      const wasRear = next.cars[0].id === design.cars.at(-1)?.id;
+      next.bogies.offset = wasRear && next.bogies.rearOverride ? next.bogies.rearOffset : next.bogies.frontOffset;
+      next.bogies.mode = "standard";
+      next.bogies.alignment = "offset";
+    }
     commit(next);
     selectInstance(next.cars[0].id);
   }
@@ -197,6 +207,10 @@ export function useDesigner() {
     type,
     layout,
     stats,
+    bogies: stats.bogies,
+    errorGroups,
+    errors: errorGroups.flatMap((group) => group.errors),
+    updateBogies: (patch: Partial<BogieConfig>) => setDesign(current => normalizeDesign(editBogies(current, patch))),
     section,
     end,
     selected,

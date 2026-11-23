@@ -6,7 +6,7 @@ A browser-based Subway Builder train designer using the supplied `prototype-ui` 
 
 The presets toolbar stays above a statistics sidebar and tabbed editor. The sidebar contains a front view with flanged wheels, an axle and gauge-dependent flange spacing. The front graphic is independent of editor selection. Its solid outline runs from the over-wheel physical underside (mid-floor elevation minus floor thickness) to the first car's external roof height. Translucent outline extensions show the lowest physical floor and tallest roof across cars used in the set; unused car types do not contribute. Interior floor lines are omitted. A dotted line and annotation mark the train-wide maximum external height, and a bottom dimension line with arrowheads labels the train width without extension lines. The front view uses a fixed scale of 55 CSS pixels per metre on all screen sizes; its area grows vertically with the maximum external height instead of shrinking the drawing to fit a height cap.
 
-Tabs are Physical (initial), Sets, Cars, Performance and Cost. Errors is a disabled placeholder because geometry is automatically constrained. Debug appears with `?debug` and provides browser-preset deletion controls. Track assignments remain a placeholder for future work.
+Tabs are Physical (initial), Sets, Cars, Performance and Cost. Errors is enabled and highlighted when bogie or wheel-housing errors exist. Invalid wheel configurations remain editable, render normally with offending bogies highlighted, and can be saved/exported as drafts. Other geometry keeps its existing automatic constraints. Debug appears with `?debug` and provides browser-preset deletion controls. Track assignments remain a placeholder for future work.
 
 Panels have independent collapse buttons. Numeric fields use typed inputs between horizontal minus/plus buttons. There is no super-compact mode or default slider. Selectors use arrow buttons and a styled dropdown; toggles use arrows around On/Off. Tooltips contain descriptions, bounds and step information. Reset all restores the design without deleting saved presets.
 
@@ -22,7 +22,8 @@ Valid typed values apply immediately. Blur or Enter rounds and clamps drafts; in
 
 Strict TypeScript contracts in `src/design.ts` distinguish:
 
-- `Design.globals`: shared physical, interior, performance and cost settings.
+- `Design.globals`: shared physical, interior, performance and cost settings, including the train-wide uniform-low-floor toggle.
+- `Design.bogies`: set-wide wheel diameter, axle counts, wheelbase and placement settings.
 - `Design.carTypes`: reusable type definitions, each with a stable ID, name, length, symmetry, deck mode/offsets, external-height policy, two ends, door groups and seating settings.
 - `Design.cars`: ordered instances referencing type IDs, with independent orientation.
 - `Design.defaultTypeId`: the type assigned to newly inserted instances.
@@ -63,7 +64,7 @@ Key defaults:
 
 Car lengths range from 3–40 m, subject to deck feasibility. Door counts allow zero and are limited by their floor section. Standing density ranges from 3–8 passengers/m². Seat dimensions and aisle limits retain the earlier prototype's ranges.
 
-Geometric assumptions include 100 mm walls, 150 mm deck/floor/roof thicknesses, minimum cabin headroom of 1.8 m, minimum end/middle deck spans of 1 m, and a minimum clear lower/upper segment of 1 m. Stair run is the height difference divided by 0.8, with a minimum 0.6 m run. These are prototype constants, editable separately from geometry.
+Geometric assumptions include 100 mm walls, 150 mm deck/floor/roof thicknesses, minimum cabin headroom of 1.8 m, minimum middle deck spans of 1 m; end mid-floor spans may shrink to zero, and a minimum clear lower/upper segment of 1 m. Stair run is the height difference divided by 0.8, with a minimum 0.6 m run. These are prototype constants, editable separately from geometry.
 
 Seat depth is 0.5 m, exposed seat-edge clearance is 0.25 m, and box seating has a 0.6 m facing-seat gap.
 
@@ -83,7 +84,7 @@ Cars without mid-level cabins (uniform double deck and through upper deck) omit 
 
 Floor elevations specify interior walking surfaces. The external body outline extends one floor thickness below the lowest interior floor in front and side views: external floor elevation equals interior floor elevation minus the configured floor thickness (currently 150 mm). Interior floor lines, cabin heights, doors and capacity calculations retain their original elevations.
 
-Wheel core diameter is `0.75 × (mid floor height − floor thickness)`, using the physical underside at the mid floor regardless of deck mode. Core radius is half that diameter. Core cylinders touch the top of rail, with their axles one core radius above it. Side views show only the core's circular footprint. The front view adds visual flanges projecting 0.08 m beyond the core radius; these do not affect wheel measurements or the rail-height reference.
+Wheel core diameter is configurable in Sets (300–1100 mm, 10 mm steps, 100 mm coarse steps; default 650 mm) and is also used by the sidebar front view. Core radius is half that diameter. Core cylinders touch the top of rail, with their axles one core radius above it. Set side views render the one-axle wheelset or two-axle bogie reference artwork. Cars side views replace illustrative wheels with the union of actual bogie constraint envelopes across all used occurrences of that type, transformed for reversed instances. Unused types have no envelopes. The front view adds visual flanges projecting 0.08 m beyond the core radius; these do not affect wheel measurements or the rail-height reference.
 
 For stacked decks:
 
@@ -92,7 +93,7 @@ upper floor elevation = lower floor elevation + lower cabin height + deck thickn
 required external height = highest cabin ceiling elevation + roof thickness
 ```
 
-A uniform double-deck car's bottom floor uses the mid floor elevation over the wheels. Other lowered deck modes use the lower floor elevation. Types choose minimum, maximum or custom external height. Minimum encloses all cabins, maximum uses the train-wide height cap, and custom is bounded between them. Additional external height is unused space above ceilings and changes neither cabin height nor passenger capacity.
+A uniform double-deck car's bottom floor uses the mid floor elevation over the wheels. Other lowered deck modes use the lower floor elevation. When an end mid-floor span disappears, end areas and gangways use the lower floor; existing stair/door limits still bound end-area length. Types choose minimum, maximum or custom external height. Minimum encloses all cabins, maximum uses the train-wide height cap, and custom is bounded between them. Additional external height is unused space above ceilings and changes neither cabin height nor passenger capacity.
 
 ## Deck allocation and constraints
 
@@ -167,10 +168,28 @@ Performance uses the game reference's acceleration curve branches, 0.05 m/s² cu
 
 ## Presets and checks
 
-Presets are `{version: 2, name, invalid, design}`. Save/load/import/export preserve globals, type definitions, ordered instances and the default type. Geometry is rebuilt and `invalid` is recalculated. Old preset versions are unsupported. Saved designs use a new browser-storage key, `train-designer-presets-v2`.
+Presets are `{version: 2, name, invalid, design}`. Save/load/import/export preserve globals, type definitions, ordered instances and the default type. Geometry is rebuilt and `invalid` is recalculated. Old preset versions are unsupported. Bogie settings, the low-floor toggle and saved rear-offset overrides are included; the invalid flag is recalculated from current geometry on every load/export. Saved designs use a new browser-storage key, `train-designer-presets-v2`.
 
 Missing settings use defaults. Invalid JSON, non-finite/wrong setting types, unknown enums, duplicate IDs and missing type references are rejected before replacing the design. Finite out-of-range values are constrained, with feedback. Saving a name replaces it; import applies without implicitly adding to the named library. View selections, copy mode, panel state and chart inspection are not saved.
 
 Run `npm test`, `npm run typecheck`, `npm run test:ui` and `npm run build`. The tests cover the seating solver, all deck modes, constraints, symmetry, occupancy, orientation, aggregation, numeric controls, editing state and JSON validation/storage. The browser app remains a geometric prototype, with no game integration.
 
 Exploded set navigators use borderless, adjoining car buttons with the existing hover and selection backgrounds. Each SVG covers exactly its car length including half the inter-car gap at each end, so adjacent car bodies and gaps share one physical scale in Fit all and Standard size modes. A common frame aligns side profiles on a continuous full-width rail and top-down plans on the centerline of the lower displayed deck. Both reserves these two frames independently, including empty upper-deck space beside single-deck cars. Car name labels align above the diagrams. Selected instances have no additional outer outline in either tab's navigator; keyboard focus indicators remain.
+
+## Wheel positioning
+
+Sets provides Wheels & Bogies and Bogie Placement panels. All settings apply to the configured set, without articulation across repetitions of that set. Standard places two bogies per car using shared end offsets or shared center spacing. Switching to center spacing uses the shortest car; switching to end offsets uses the longest car; conversions clamp to the shared feasible range. Jacobs places outer bogies plus one shared bogie at each internal gap midpoint. Its axle count can differ from the standard count, while diameter and wheelbase are shared. A one-car set cannot use Jacobs; deleting down to one car restores Standard using the retained outer offset. Equal distribution interpolates between front/rear physical-end offsets, with 2–2N bogies; removing cars reduces a count above the new maximum.
+
+Offsets refer to bogie centers and use 0.1 m steps / 1 m coarse steps. Their normal bounds put the envelope between the physical car end and midpoint. An impossible range does not force geometry changes: the stored placement remains editable and reports errors. The rear override inherits the front offset until first enabled, then retains its saved value when disabled. Wheelbase is 0.05 m steps / 0.2 m coarse steps, bounded by 1.5 wheel diameters and 5 m. Increasing a two-axle wheel diameter is capped by the configured wheelbase.
+
+A two-axle bogie envelope is `wheelbase + 1.5D` long; a single-axle envelope is `1.5D` long. Both require `1.25D` height above rail. Validation checks physical floor undersides, transition stair undersides, support at mid-floor elevation, envelope overlaps, set-end overhangs, and a maximum of two overlapping envelopes per car. Shared bogies count toward both adjoining cars. Errors identify offending bogies and car instances. Only offending bogies and their Cars envelope areas use the error color.
+
+The set renderer uses one SVG layer over the complete car track, aligned to the common rail in Side-on and Both. Bogies span car and gap boundaries without being clipped into car buttons; pointer events pass through for selection, insertion and dragging. The same layer works in Fit all and Standard size, including horizontal scrolling and resizing.
+
+## Uniform low floor
+
+The train-wide toggle in Physical / Floor & cabin heights switches every type to a continuous low deck. Only low-floor height (0.2–1 m) and the shared cabin height are exposed; deck choices and mid-floor elevation controls are hidden. Wheel diameter is capped at 800 mm when enabled. Disabling returns every type to a uniform mid deck, setting its floor to the minimum available step that clears `1.25D` plus external floor thickness.
+
+On each car, the bogie envelope must be covered on both sides by the union of transverse sections' non-standing footprints or occupied areas. Inter-car gaps are exempt. The required width from each outer wall is `(train width − gauge) / 2 + 0.2 m`. The available aisle is `gauge − 0.4 m`; a conflict with minimum aisle width is reported separately and highlights the frontal wheel housings rather than recoloring bogies for that width conflict. Other seating-coverage errors still identify offending bogies.
+
+The sidebar removes the axle, starts the body rectangle at the low-floor underside and draws dotted raised wheel housings. Low-floor validation retains its required seating coverage even if a wheel could clear the low floor vertically.

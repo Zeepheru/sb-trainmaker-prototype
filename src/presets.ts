@@ -1,5 +1,5 @@
 import { DEFAULT_GLOBALS, newCarType, newDesign, DECK_MODES } from "./design-config.ts";
-import { normalizeDesign } from "./train-model.ts";
+import { normalizeDesign, setStatistics } from "./train-model.ts";
 import { DEFAULT_SECTION, SEATING_TYPES } from "./config.ts";
 import type { CarType, DesignPreset, GlobalConfig } from "./design.ts";
 import type { SectionConfig } from "./types.ts";
@@ -158,13 +158,28 @@ export function validatePreset(value: unknown): { preset: DesignPreset; adjusted
   });
   if (new Set(cars.map((c) => c.id)).size !== cars.length || cars.some((c) => !c.id))
     throw Error("Car instance IDs must be nonempty and unique.");
-  const requested = { globals, carTypes, cars, defaultTypeId };
+  const bogies = { ...defaultDesign.bogies };
+  if (input.bogies !== undefined) {
+    const raw = object(input.bogies, "bogies");
+    bogies.mode = choice(raw.mode, bogies.mode, ["standard", "jacobs", "equal"], "bogie mode");
+    bogies.alignment = choice(raw.alignment, bogies.alignment, ["offset", "centers"], "bogie alignment");
+    bogies.rearOverride = bool(raw.rearOverride, false, "rear override");
+    bogies.rearInitialized = bool(raw.rearInitialized, false, "rear offset initialized");
+    for (const key of ["diameter", "wheelbase", "offset", "centerDistance", "frontOffset", "rearOffset", "count"] as const)
+      bogies[key] = num(raw[key], bogies[key], key);
+    for (const key of ["axles", "articulatedAxles"] as const) {
+      const v = num(raw[key], bogies[key], key);
+      if (v !== 1 && v !== 2) throw Error(`${key} must be 1 or 2.`);
+      bogies[key] = v;
+    }
+  }
+  const requested = { globals, carTypes, cars, defaultTypeId, bogies };
   const design = normalizeDesign(requested);
   return {
     preset: {
       version: 2,
       name: str(raw.name, "Untitled train", "name").trim() || "Untitled train",
-      invalid: false,
+      invalid: setStatistics(design).bogies.errors.length > 0,
       design,
     },
     adjusted: JSON.stringify(requested) !== JSON.stringify(design),

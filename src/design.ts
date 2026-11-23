@@ -3,6 +3,7 @@ import type { Rectangle, SectionConfig, SectionLayout, Side } from "./types.ts";
 export type DeckMode = "uniform" | "low" | "double" | "double-two" | "double-uniform" | "upper-through";
 export type DeckLevel = "mid" | "lower" | "upper";
 export interface GlobalConfig {
+  uniformLowFloor: boolean;
   width: number;
   interCarGap: number;
   maxHeight: number;
@@ -67,7 +68,23 @@ export interface CarInstance {
   typeId: string;
   reversed: boolean;
 }
+export interface BogieConfig {
+  diameter: number; // millimetres; positions and envelopes use metres
+  axles: 1 | 2;
+  wheelbase: number;
+  mode: "standard" | "jacobs" | "equal";
+  alignment: "offset" | "centers";
+  offset: number;
+  centerDistance: number;
+  frontOffset: number;
+  rearOffset: number;
+  rearOverride: boolean;
+  rearInitialized: boolean;
+  count: number;
+  articulatedAxles: 1 | 2;
+}
 export interface Design {
+  bogies: BogieConfig;
   globals: GlobalConfig;
   carTypes: CarType[];
   cars: CarInstance[];

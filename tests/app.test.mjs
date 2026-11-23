@@ -760,7 +760,7 @@ test("both views share one coordinate system and reverse together", () => {
     false,
   );
 });
-test("wheel cores use mid-floor underside clearance and touch the rail independently of front-view flanges", () => {
+test("sidebar wheel cores use the configured diameter; car interiors show no illustrative wheels", () => {
   const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
   for (const midFloorHeight of [0.7, 1.1, 1.6]) {
     for (const mode of Object.keys(DECK_MODES)) {
@@ -769,15 +769,15 @@ test("wheel cores use mid-floor underside clearance and touch the rail independe
       Object.assign(raw.carTypes[0], { mode, length: 30 });
       const design = normalizeDesign(raw);
       const layout = calculateCar(design.globals, design.carTypes[0]);
-      const radius = (0.7 * (midFloorHeight - GEOMETRY.floor)) / 2;
-      const front = all(FrontView({ globals: design.globals, layouts: [layout] }));
+      const radius = design.bogies.diameter / 2000;
+      const front = all(FrontView({ globals: design.globals, layouts: [layout], diameter: design.bogies.diameter }));
       const side = all(
         harness(() => TrainBlueprint({ globals: design.globals, layout, view: "side-on" })).render(),
       );
       const frontCores = front.filter((n) => n.props?.["data-wheel-core"]);
       const sideCores = side.filter((n) => n.props?.["data-wheel-core"]);
       assert.equal(frontCores.length, 2);
-      assert.equal(sideCores.length, 2);
+      assert.equal(sideCores.length, 0);
       for (const core of frontCores) {
         close(core.props.height, 2 * radius);
         close(core.props.y + core.props.height, design.globals.maxHeight);
@@ -1108,4 +1108,14 @@ test("both gangway views extend by half the configured gap, including a zero gap
     assert.ok(bounds[0] <= -gap / 2);
     assert.ok(bounds[0] + bounds[2] >= layout.physicalLength + gap / 2);
   }
+});
+
+test("removing the front Jacobs car uses the surviving rear car's outer offset", () => {
+  const h = designerHarness();
+  h.get().addInstance(1);
+  h.get().updateBogies({ mode: "jacobs", frontOffset: 3, rearOverride: true, rearOffset: 4 });
+  h.get().selectInstance("car-1");
+  h.get().deleteInstance();
+  assert.equal(h.get().design.bogies.mode, "standard");
+  assert.equal(h.get().design.bogies.offset, 4);
 });

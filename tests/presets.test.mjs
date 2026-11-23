@@ -68,7 +68,7 @@ test("constraints are applied and the saved invalid flag is recalculated", () =>
     design: { globals: { width: 99 }, carTypes: [{ length: 2 }] },
   });
   assert.equal(adjusted, true);
-  assert.equal(preset.invalid, false);
+  assert.equal(preset.invalid, true); // Short car cannot accommodate the preserved bogie placement.
   assert.equal(preset.design.globals.width, 3.6);
   assert.ok(preset.design.carTypes[0].length >= 3);
 });

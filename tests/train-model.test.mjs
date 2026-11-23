@@ -52,6 +52,7 @@ test("normalizing car lengths removes floating-point tails without losing feasib
     d.carTypes[0].length,
     Number((minimumBodyLength(d.globals, "low") + d.globals.interCarGap).toFixed(6)),
   );
+  assert.deepEqual(normalizeDesign(d), d);
 });
 for (const mode of Object.keys(DECK_MODES))
   test(`${mode}: geometry fits, occupancy is conserved and normalization is stable`, () => {

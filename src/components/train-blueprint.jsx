@@ -4,12 +4,12 @@ import { subtractRectangles } from "../model.ts";
 
 const levelY = (level, width, hasUpper) => (hasUpper && level !== "upper" ? width + 0.9 : 0);
 const FRONT_VIEW_SCALE = 55; // CSS pixels per metre, including on smaller screens.
-export function FrontView({ globals: g, layouts }) {
+export function FrontView({ globals: g, layouts, diameter = 650, aisleError = false }) {
   // Set order, rather than editor selection, determines the solid body outline.
   // All heights are measured above rail; SVG coordinates increase downwards.
   const h = g.maxHeight;
   const frontHeight = layouts[0].height;
-  const underside = g.midFloorHeight - A.floor;
+  const underside = (g.uniformLowFloor ? g.lowerFloorHeight : g.midFloorHeight) - A.floor;
   const lowestFloor = Math.min(
     underside,
     ...layouts.flatMap((layout) => layout.decks.map((deck) => deck.elevation - A.floor)),
@@ -20,7 +20,7 @@ export function FrontView({ globals: g, layouts }) {
   const dimensionY = h + 0.4;
   const left = (g.width - g.gauge) / 2,
     right = left + g.gauge;
-  const wheel = wheelGeometry(g);
+  const wheel = wheelGeometry(diameter);
   const axleY = h - wheel.radius;
   return (
     <svg
@@ -52,14 +52,22 @@ export function FrontView({ globals: g, layouts }) {
           d={`M0 ${bottom} V${h - lowestFloor} H${g.width} V${bottom}`}
         />
       )}
-      <line
+      {g.uniformLowFloor && [0, 1].map(side => {
+        const width = (g.width - g.gauge) / 2 + 0.2;
+        const top = 1.25 * diameter / 1000;
+        const housingHeight = aisleError ? top : Math.max(0, top - underside);
+        return housingHeight > 0 && <rect key={side} data-wheel-housing data-invalid={aisleError}
+          x={side === 0 ? 0 : g.width - width} y={h - top} width={width} height={housingHeight}
+          fill='none' stroke={aisleError ? 'var(--diagram-error)' : 'currentColor'} strokeDasharray='.05 .05' />;
+      })}
+      {!g.uniformLowFloor && <line
         data-wheel-axle
         x1={left - wheel.flangeWidth - wheel.treadWidth / 2}
         x2={right + wheel.flangeWidth + wheel.treadWidth / 2}
         y1={axleY}
         y2={axleY}
         strokeWidth='.07'
-      />
+      />}
       {[left - wheel.flangeWidth - wheel.treadWidth, right + wheel.flangeWidth].map((x, i) => (
         <g key={i}>
           <rect
@@ -109,10 +117,9 @@ function deckBounds(deck, length) {
   const end = deck.end >= length - A.wall - 1e-6 ? length : deck.end;
   return { x: start, width: end - start };
 }
-function drawProfile(g, layout, reversed) {
+function drawProfile(g, layout, reversed, envelopes = []) {
   const L = layout.physicalLength;
   const railInset = g.interCarGap / 2;
-  const wheel = wheelGeometry(g);
   return (
     <>
       <g transform={reversed ? `translate(${L} 0) scale(-1 1)` : undefined}>
@@ -194,17 +201,10 @@ function drawProfile(g, layout, reversed) {
             />
           );
         })}
-        {[1, L - 1.5].map((x, i) => (
-          <circle
-            key={i}
-            data-wheel-core
-            cx={x}
-            cy={layout.height - wheel.radius}
-            r={wheel.radius}
-            fill='var(--diagram-occupied)'
-          />
-        ))}
         <line data-rail-top x1={-railInset} x2={L + railInset} y1={layout.height} y2={layout.height} />
+        {envelopes.map((envelope, i) => <rect key={i} data-bogie-envelope data-invalid={envelope.invalid}
+          x={envelope.x} y={layout.height - envelope.height} width={envelope.width} height={envelope.height}
+          fill='none' stroke={envelope.invalid ? 'var(--diagram-error)' : 'currentColor'} strokeDasharray='.08 .06' />)}
       </g>
       <text x={L / 2} y={layout.height + 0.4}>
         {L.toFixed(2)} m body · {layout.height.toFixed(2)} m high
@@ -464,6 +464,7 @@ export function TrainBlueprint({
   reversed = false,
   readOnly = false,
   setFrame,
+  bogieEnvelopes = [],
 }) {
   const id = useId().replace(/:/g, "");
   const L = layout.physicalLength,
@@ -503,7 +504,7 @@ export function TrainBlueprint({
             role={view === "both" ? "img" : undefined}
             aria-label={view === "both" ? "Car side profile with floor elevations and doors" : undefined}
           >
-            {drawProfile(g, layout, reversed)}
+            {drawProfile(g, layout, reversed, bogieEnvelopes)}
           </g>
         )}
         {view !== "side-on" && (

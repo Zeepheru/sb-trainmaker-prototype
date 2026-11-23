@@ -1,3 +1,5 @@
+import { BogieParameters, BogiePlacement } from "./bogie-controls.jsx";
+import { SetBogieLayer } from "./bogie-layer.jsx";
 import { ArrowLeftRight, Copy, MoveLeft, MoveRight, Plus, Trash } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -96,7 +98,11 @@ export function PhysicalTab({ designer: d }) {
         description='One internal cabin height applies to every car and deck. Extra external height is unused space above the ceilings.'
       >
         <div className='fields'>
-          <GlobalField designer={d} name='midFloorHeight' />
+          <Toggle id='uniform-low-floor' label='Uniform low floor'
+            checked={g.uniformLowFloor} onChange={v => d.updateGlobal("uniformLowFloor", v)}
+            description='Axle-less wheels require complete coverage by transverse seating or occupied sections. Switching back uses a uniform mid floor above the wheels.' />
+          {!g.uniformLowFloor && <GlobalField designer={d} name='midFloorHeight' />}
+          {!g.uniformLowFloor && <>
           <Toggle
             id='lower-floor-enabled'
             label='Set lower floor height'
@@ -113,6 +119,8 @@ export function PhysicalTab({ designer: d }) {
               max={Math.min(P.lowerFloorHeight.max, g.midFloorHeight - 0.1)}
             />
           )}
+          </>}
+          {g.uniformLowFloor && <GlobalField designer={d} name='lowerFloorHeight' label='Low floor height' />}
           <GlobalField designer={d} name='cabinHeight' />
         </div>
       </ConfigPanel>
@@ -276,6 +284,8 @@ export function SetNavigator({ designer: d, view = "simplified", fitAll = true, 
           +
         </Button>
       )}
+      {view !== "simplified" && view !== "top-down" && <SetBogieLayer navigator={scroller}
+        report={d.bogies} config={design.bogies} rail={setFrame.profileHeight} view={view} fitAll={fitAll} />}
     </div>
   );
 }
@@ -431,6 +441,12 @@ export function SetsTab({ designer: d, onEditType }) {
               </Button>
             </div>
           </div>
+        </ConfigPanel>
+        <ConfigPanel id='set-wheel-parameters' title='Wheels & Bogies'>
+          <BogieParameters designer={d} />
+        </ConfigPanel>
+        <ConfigPanel id='set-bogie-placement' title='Bogie Placement'>
+          <BogiePlacement designer={d} />
         </ConfigPanel>
       </div>
     </div>
@@ -611,6 +627,7 @@ export function CarsTab({ designer: d }) {
             onSection={d.pickSection}
             onEnd={d.pickEnd}
             view={view}
+            bogieEnvelopes={d.bogies.typeEnvelopes[t.id]}
           />
           {view !== "side-on" && (
             <div className='legend'>
@@ -699,7 +716,7 @@ export function CarsTab({ designer: d }) {
           description='Offsets are measured from physical body ends. Mode choices must fit both the car length and the global height limit.'
         >
           <div className='fields'>
-            <div className='deck-choices' role='group' aria-label='Deck mode'>
+            {!g.uniformLowFloor && <div className='deck-choices' role='group' aria-label='Deck mode'>
               {Object.entries(DECK_MODES).map(([mode, label]) => {
                 const reason = modeUnavailable(g, t, mode);
                 const button = (
@@ -735,6 +752,7 @@ export function CarsTab({ designer: d }) {
                 );
               })}
             </div>
+            }
             {offsetIndices.map((i) => (
               <Numeric
                 key={i}
@@ -754,13 +772,13 @@ export function CarsTab({ designer: d }) {
                 }}
               />
             ))}
-            <GlobalField designer={d} name='midFloorHeight' subtitle='Train-wide' />
-            {t.mode !== "uniform" && (
+            {!g.uniformLowFloor && <GlobalField designer={d} name='midFloorHeight' subtitle='Train-wide' />}
+            {(g.uniformLowFloor || t.mode !== "uniform") && (
               <GlobalField
                 designer={d}
                 name='lowerFloorHeight'
                 subtitle='Train-wide'
-                max={Math.min(P.lowerFloorHeight.max, g.midFloorHeight - 0.1)}
+                max={g.uniformLowFloor ? P.lowerFloorHeight.max : Math.min(P.lowerFloorHeight.max, g.midFloorHeight - 0.1)}
               />
             )}
             {t.mode !== "double-uniform" && t.mode !== "upper-through" && (
@@ -961,7 +979,8 @@ export function StatsSidebar({ designer: d, name }) {
   return (
     <aside className='stats-sidebar'>
       <Panel title={name || "Train design"}>
-        <FrontView globals={g} layouts={design.cars.map((car) => stats.layouts[car.typeId])} />
+        <FrontView globals={g} layouts={design.cars.map((car) => stats.layouts[car.typeId])}
+          diameter={design.bogies.diameter} aisleError={d.bogies.aisleError} />
         <dl className='stat-list'>
           {rows.map(([label, value, help]) => (
             <div key={label} className='stat'>
