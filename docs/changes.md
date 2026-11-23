@@ -38,9 +38,13 @@ Rework the train front graphic SVG as follows:
 
 ### Different kinds of...?
 
+Idk what this was
+
 May need a brainstorm
 
 ### "Presets or Custom Value" UI
+
+may have to be used for gauges, in future electricty
 
 ## Minor Changes
 
@@ -50,14 +54,20 @@ Data:
 
 - Set default cabin interior height to 2 m
 - Change all height fields' steps to 0.01, coarse step 0.1
+- Change these units to mm: rail gauge
+- Add a "notes" section to what is currently the `Physical` tab. This is for train-specific comments and notes.
+- Change what is currently floor thickness and roof thickness to: roof thickness, internal floor thickness (used between decks), external floor thickness (under the lowest deck) - use more appropriate names if necessary.
 
 UI:
 
+- Add the following sets of paired fields, where the two are permanently tied to each other by some mathematical operation:
+  - Purchase costs: in addition to the current `Purchase cost per car`, add `Purchase cost per x-car set`
+  - Car type parameters: in addition to the current `Car length (incl. gap)`, add `Car length (excl. gap)`.
 - In the stats sidebar, add a `Cars` statistic under `Cars per set`, with the same "per car (per set) · min-max" format.
 - Fix the locations for wheels in side-on view. Their positions seem to be calculated from one of the sides of the wheel rather than the center, resulting in an asymmetric visual position.
 - Introduce sub-headings within parameter group panels
 - Move `Door Width` from `Cars/Global interior parameters` to `Cars/Door positioning`. Rename `Cars/Door positioning` to simple `Cars/Doors` with sub-headings for Overall (choose a different name) and Positioning.
-- For `Cars/Global interior parameters`: Rename to `Cars/Train-wide parameters`. Add External (choose a different name) and Interior sub-headings. Move current parameters to Interior. Add
+- For `Cars/Global interior parameters`: Rename to `Cars/Train-wide parameters`. Add External (choose a different name) and Interior sub-headings. Move current parameters to Interior. Add train width (train-wide value) to External.
 - Change all paramater group panel headers to have capitalized first letters on every word.
 
 Discussion:
@@ -66,6 +76,13 @@ Discussion:
 
 ## Other Notes
 
+Add a "car length excluding gap" field?
+
 Physical tab
 
-Seeing those numbers overlaid would be nice :)
+- Seeing those numbers overlaid would be nice :) What am I referring to?????
+
+A more intuitive (perhaps slider-based) way of inputting the acceleration curve parameters!
+
+- Or maybe a directly editable velocity-accel graph omg
+- This graph can be reused in future for proper empirical implementations :)))))
