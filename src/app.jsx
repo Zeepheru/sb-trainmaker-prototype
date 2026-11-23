@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, TooltipProvider } from "../prototype-ui/src/index.js";
-import { ConfigPanel, PhysicalTab, SetsTab, CarsTab, StatsSidebar } from "./components/train-editor.jsx";
-import { PerformanceTab, CostTab } from "./components/performance-panel.jsx";
+import { CostTab, PerformanceTab } from "./components/performance-panel.jsx";
 import { PresetsPanel } from "./components/presets-panel.jsx";
+import { CarsTab, ConfigPanel, PhysicalTab, SetsTab, StatsSidebar } from "./components/train-editor.jsx";
 import { useDesigner } from "./hooks/use-designer.ts";
 import { usePresets } from "./hooks/use-presets.ts";
 import { useTheme } from "./hooks/use-theme.ts";
@@ -17,8 +17,7 @@ export function App({ standalone = true } = {}) {
   useEffect(() => {
     function clear(event) {
       if (!event.target?.closest?.("[data-section-selection]")) designer.deselectSection();
-      if (tab === "Sets" && !event.target?.closest?.("[data-instance-selection]"))
-        designer.deselectInstance();
+      if (tab === "Sets" && !event.target?.closest?.("[data-instance-selection]")) designer.deselectInstance();
     }
     document.addEventListener("click", clear, true);
     return () => document.removeEventListener("click", clear, true);
@@ -28,7 +27,7 @@ export function App({ standalone = true } = {}) {
     <main>
       <TooltipProvider delayDuration={200}>
         <header className='page-header'>
-          <h1>Train designer</h1>
+          <h1>Trainmaker (Prototype)</h1>
           <div className='header-actions'>
             {standalone && (
               <Button
@@ -109,8 +108,7 @@ export function App({ standalone = true } = {}) {
                           size='sm'
                           aria-label={"Delete saved design " + p.name}
                           onClick={() => {
-                            if (window.confirm("Delete saved design " + p.name + "?"))
-                              presets.deletePreset(p.name);
+                            if (window.confirm("Delete saved design " + p.name + "?")) presets.deletePreset(p.name);
                           }}
                         >
                           ×
