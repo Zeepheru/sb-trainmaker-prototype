@@ -590,7 +590,7 @@ export function CarsTab({ designer: d }) {
             options={options(INTERIOR_VIEWS)}
             onValueChange={setView}
           />
-          <div className='interior-direction'>{"< front"}</div>
+          <div className='interior-direction'>{"❮❮❮ Front"}</div>
           <TrainBlueprint
             key={t.id}
             globals={g}

@@ -46,7 +46,7 @@ Key defaults:
 | Parameter                                 | Default                   |
 | ----------------------------------------- | ------------------------- |
 | Width                                     | 2.8 m                     |
-| Car length, including gap                 | 20 m                      |
+| Car length, incl. gap                     | 20 m                      |
 | Inter-car gap                             | 0.3 m                     |
 | Maximum external height                   | 5.5 m                     |
 | Mid floor elevation                       | 1.1 m above rail          |

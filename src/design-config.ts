@@ -62,7 +62,7 @@ export const DESIGN_PARAMETERS = {
   carCost: number("Purchase cost per car", 0, 20000000, 10000, 2700000, "$", 100000),
   trainHourlyCost: number("Fixed operating cost per train", 0, 10000, 5, 250, "$/h", 50),
   carHourlyCost: number("Operating cost per car", 0, 2000, 1, 25, "$/h", 10),
-  length: number("Car length (including gap)", 3, 40, 0.1, 20, "m", 1),
+  length: number("Car length (incl. gap)", 3, 40, 0.1, 20, "m", 1),
   doorCount: number("Doors per side", 0, 12, 1, 3, "", 2),
   offset: number("Offset", 0, 40, 0.05, 1.5),
   endLength: number("End occupied length", 0, 20, 0.05, 0),
