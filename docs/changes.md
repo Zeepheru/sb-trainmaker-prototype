@@ -1,50 +1,134 @@
-# Changes to be added
+# Changes to be Added
 
 ## Major Changes
 
-### Toggleable number input fields [DONE]
+### Wheel Positioning
 
-Create a variant of the current number field that includes a toggle to enable override.
+This feature allows users to set wheel configuration in the `Sets` tab. These are to be visualized on set views that include a side-on view.
 
-Layout: {added toggle switch} {existing field label} {existing field control}.
+Wheels can only be placed underneath decks that use mid-floor elevation.
 
-Toggle behavior:
+All parameters are set-wide.
 
-- Off: this field uses the global value
-  - Like the current styling for `Car external height`, grey-out the number and prevent interaction. In addition, either make transparent or remove (replace with empty div) the increment/decrement controls, but make sure the number input is aligned with other fields.
-  - Subtext: to brainstorm a string that is succinct yet clear. Note that the subtext should be modifiable because the "global" value isn't exactly the same parameter and can vary.
-- On: this field uses a local override
-  - Subtext: to brainstorm a string that is succinct yet clear
+- **Bogie/wheel parameters**
+  - Wheel diameter in mm. Step of 10 mm, coarse step of 100 mm. Min is 300 mm. Max is 1100 mm.
+    - This wheel diameter applies to the sidebar diagram rather than the old figure.
+  - Number of axles: 1 (fixed wheelset) or 2
+  - Bogie wheelbase in m. Step of 0.05 m, coarse step of 0.2 m. Min is 1.5x wheel diameter. Max is 5 m. Not used if only 1 axle.
+    - Diameter cannot be increased beyond 1/1.5 wheelbase.
+- **Bogie Placement configuration**
+  - **Standard**
+    - Two bogies per car.
+    - Parameters:
+      - Select between two alignment modes: either align based on offsets from the physical ends of a car, or align based on the distance between bogie centers.
+      - Show only the relevant parameter for the current mode:
+        - Car physical end offset - equal offsets at both ends of every car.
+        - Distance between bogie centers.
+    - Alignment mode switching behavior:
+      - End offset -> Center distance: apply using the shortest car's center distance, clamp to valid ranges
+      - Center distance -> end offset: apply using the longest car's offset, clamp to valid ranges
+  - **Articulated (Jacobs)**
+    - 1 standard bogie on the front/end extremities of a set; an articulated bogie placed on the exact midpoint of all inter-car gaps in the set.
+    - Parameters:
+      - 1 or 2 axles on articulated bogies, only available when standard bogies have 2 axles. The main bogie configuration cannot be changed to 1 axle if articularted bogies are 2 axles.
+      - Front/rear offset for the outer bogie on the front/rear car, follow rules in `Equal distribution`
+    - Articulated bogies share all other standard bogie parameters.
+    - Not available when setlength = 1. If set length is reduced to 1, placement automatically becomes standard, using the offset that applied to the remaining car.
+  - **Equal distribution**
+    - Simple distribution mode where bogies are distributed evenly throughout the train set.
+    - Parameters:
+      - Front offset - distance of front bogie from physical front of front car
+      - Rear offset: toggleable override, uses front offset otherwise
+      - Number of bogies: min of 2, max of 2 x set length
+    - Even spacing remains when bogies are placed under unsuitable floors, flagging an error
+- Additional parameter notes
+  - Offsets: Min is where a bogie envelope reaches the physical end of a car. This applies to all 3 modes. In the case of Standard, each car's two bogies cannot exceed the physical ends of any car. Max is where a bogie envelope reaches the midpoint of a car.
+    - Default offset for all 3 is where the bogie envelope is 1 m away from the end of a car, or less if required.
+  - Center distance for `Standard`: Same min/max as offsets, but calculated based on the shortest car in the set. Same default condition as offset.
+  - Placement offsets and bogie-center distance use the same steps as carLength.
 
-Apply this new UI to these new train-wide height paramters in Cars:
+Visualizations:
 
-### Adding Customizable lower/upper cabin heights [DONE]
+- These replace the current simple wheels.
+- Side-view in `Sets` - see `./reference/design/bogie/bogies_v1.svg`. Colors used are for ease of description, use more appropriate styling for the diagrams.
+  - The 1-axle wheel is in green, scaled at 100 px = 1 m.
+  - The 2-axle bogie has several components:
+    - Red-border components are scaled according to wheel size
+    - The Blue-border component is scaled to fill in the gap between the red-bordered arms. This is shown for both the minimum-length wheelbase of 1.5 m, and another example at 2 m.
+    - Yellow-fill components are to be merged into one single shape.
+- Since these configurations only apply to set views, in `Cars`, there is a different visualization.
+  - Overlay dotted-lined rectangles representing the union of the actual constraint envelopes as currently used.
+  - This is only shown on side views.
+  - Nothing is shown for unused car types.
 
-Lower and upper cabin heights are now per-car override parameters, being able to override the default train-wide Cabin default height. This will follow the preciously described control and constraint scheme.
+Revised constraints:
 
-The explanations when a limit is reached should be in the usual place in the tooltip.
+- Bogie constraints:
+  - Horizontal clearance is 0.25D beyond the outer wheel edges, i.e. horizontal envelope of a 2-axle bogie is wheelbase + 1.5D
+  - Vertical clearance is 0.25D above the upper wheel edge, i.e. vertical envelope is 1.25D. This cannot intersect with the underfloor, not just the internal floor.
+  - This is now the constraint for transition offsets between low and mid floors. However, it is not an automatic limit as described later - the mid-floor section at the ends of a car can have a zero length.
+  - Collision checks include the underside of transition stairs between low and mid floors.
+- Each car also cannot have more than 2 bogies. By "having a bogie", this refers to the bogie's physical constraint overlapping, not just its rendered shape's footprint.
+- Due to expected complexity with trying to manage dynamically calculated constraints with wheels and deck configurations, wheels will be the first parameter to not be automatically constrained, but have invalid configurations highlighted. When a configuration is invalid:
+  - Render as normal, but change the colors of all wheel representations (no matter the full wheel diagrams in `Sets` or the limit footprints in `Cars`). Only offending bogies need to be highlighted.
+  - Show an error in Errors explaining which constraint was violated.
+  - Follow previously-described handling of such saveable errors.
 
-### Reworked train front SVG [DONE]
+All dimensions and measurements visible to the user (particularly offsets) should be with respect to the center of the bogie/wheel.
 
-Rework the train front graphic SVG as follows:
+These parameters will be used in the future for minimum-radius calculation.
 
-- What is shown is now independent of Car type selection, and shows one constant graphic.
-- Add a dotted line at the top of the graphic with an annotation for the maximum external height limit.
-- The main solid-lined rectangle should be based on the car at the front of the set. It should start at the over-wheel physical height, and end at the physical height of the car. No interior measurements need to be shown.
-- Up to two vertical extensions to this rectangle can be added, corresponding to a lower physical external floor or car with a taller physical height. These are shown as translucent lines.
-- Add a dimension line at the bottom of the graphic showing the width of the train. Omit extension lines.
+As bogies are not traincar-specific, how should they be rendered? Overlaid above the existing train car SVGs? (One set-wide bogie SVG layer aligned with the shared rail)
 
-### Table UI for Car types
+#### Uniform Low Floor
 
-### Different kinds of...?
+New train-wide parameter that allows for uniform low-floor vehicles, by using axle-less wheels and placing them under partially raised sections of the cabin.
 
-Idk what this was
+A labelled toggle is added to the top of Floor & cabin heights. Disabling will only change back to a uniform floor, with floor height set at the minimum valid level above the existing wheels.
 
-May need a brainstorm
+When uniform low floor is enabled:
+
+- On the train's front view on the sidebar, the axle is removed.
+- There are no longer options for types of deck configurations.
+- Only 1 floor height can be configured.
+  - Only low floor height is preserved. Bounds are set to [0.2 m, 1 m]
+- Where a bogie is under a car, wheel envelopes have to be completely covered by one or more transverse seating or occupied sections. In the case of seating, count areas within the section that aren't allocated as standing space. Wheel envelopes can be under inter-car gaps, as in the case of jacobs bogies.
+  - For simplicity, wheels that may have sufficient vertical clearance are not allowed to be under other floorspace.
+
+Constraints
+
+- Wheel diameter is capped at 800 mm. Enabling uniform low floor reduces larger wheel sizes.
+- Horizontal width-wise constraints: minimum width required for wheel underneath, measured inward from the outer surface of the side wall: (train width - gauge) / 2 + 0.2. The available central aisle width is gauge - 0.4 m
+- Vertical constraint: remains at 0.25D, though this does not need to be used.
+- Gauge changes may conflict with the required minimum aisle width. This is to be treated similarly with the other invalid-design errors. But instead of recoloring bogies, overlay a red dotted-line rectangles representing wheel envelopes on the train's frontal view to show the error.
+
+Other changes:
+
+- Rename the existing "Low floor" deck configuration to "Partial low floor".
+
+#### Specific remaining points
+
+4
+
+- If an existing wheelbase/envelope becomes too large for a car, its offset minimum may exceed its maximum. The existing offset should remain editable as an invalid design.
+- For Jacobs and Equal distribution, front bounds should use the first car and rear bounds should use the last car. With rear override off, the shared offset must satisfy both.
+- Removing cars for equal distribution should reduce the number of bogies automatically if the new maximum is exceeded.
+
+5: When the end deck disappears, what was previously on the mid-floor: occupied/cab areas and gangways moves to the lower floor. When
+
+6: Draw a rectangle starting at low-floor underside. Use dotted lines for the raised wheel housings.
+
+7: Bogie-to-bogie overlap should be an error.
+
+### Redesigned Table UI for Car types
 
 ### "Presets or Custom Value" UI
 
-may have to be used for gauges, in future electricty
+may have to be used for gauges, in future power supply config as well
+
+## Bugs
+
+The `Car types` panel appears split initially upon loading, with the header in one column and the contents in the next. This fixes itself when the panel is first interacted with. Seems to be a problem with multicol not applying break-inside: avoid on the initial render. Use flex-wrap?
 
 ## Minor Changes
 
@@ -64,11 +148,11 @@ UI:
   - Purchase costs: in addition to the current `Purchase cost per car`, add `Purchase cost per x-car set`
   - Car type parameters: in addition to the current `Car length (incl. gap)`, add `Car length (excl. gap)`.
 - In the stats sidebar, add a `Cars` statistic under `Cars per set`, with the same "per car (per set) · min-max" format.
-- Fix the locations for wheels in side-on view. Their positions seem to be calculated from one of the sides of the wheel rather than the center, resulting in an asymmetric visual position.
 - Introduce sub-headings within parameter group panels
 - Move `Door Width` from `Cars/Global interior parameters` to `Cars/Door positioning`. Rename `Cars/Door positioning` to simple `Cars/Doors` with sub-headings for Overall (choose a different name) and Positioning.
 - For `Cars/Global interior parameters`: Rename to `Cars/Train-wide parameters`. Add External (choose a different name) and Interior sub-headings. Move current parameters to Interior. Add train width (train-wide value) to External.
 - Change all paramater group panel headers to have capitalized first letters on every word.
+- in `Sets`, The reverse car button should just be a button that switches direction, rather than representing two different "forward" and "reverse" states.
 
 Discussion:
 
@@ -76,13 +160,15 @@ Discussion:
 
 ## Other Notes
 
-Add a "car length excluding gap" field?
-
-Physical tab
-
-- Seeing those numbers overlaid would be nice :) What am I referring to?????
-
 A more intuitive (perhaps slider-based) way of inputting the acceleration curve parameters!
 
 - Or maybe a directly editable velocity-accel graph omg
 - This graph can be reused in future for proper empirical implementations :)))))
+
+### Future
+
+Special red color for errors.
+
+Do a complete review of the current system of constraints. Too complex? Any "circular" constraints?
+
+Subsections in seating sections... Sounds painful tho
