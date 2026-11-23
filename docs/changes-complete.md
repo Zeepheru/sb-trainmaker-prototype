@@ -115,7 +115,7 @@ Revised constraints:
 
 - Bogie constraints:
   - Horizontal clearance is 0.25D beyond the outer wheel edges, i.e. horizontal envelope of a 2-axle bogie is wheelbase + 1.5D
-  - Vertical clearance is 0.25D above the upper wheel edge, i.e. vertical envelope is 1.25D. This cannot intersect with the underfloor, not just the internal floor.
+  - Vertical clearance is 0.1D above the upper wheel edge, i.e. vertical envelope is 1.1D. This cannot intersect with the underfloor, not just the internal floor.
   - This is now the constraint for transition offsets between low and mid floors. However, it is not an automatic limit as described later - the mid-floor section at the ends of a car can have a zero length.
   - Collision checks include the underside of transition stairs between low and mid floors.
 - Each car also cannot have more than 2 bogies. By "having a bogie", this refers to the bogie's physical constraint overlapping, not just its rendered shape's footprint.
@@ -149,7 +149,7 @@ Constraints
 
 - Wheel diameter is capped at 800 mm. Enabling uniform low floor reduces larger wheel sizes.
 - Horizontal width-wise constraints: minimum width required for wheel underneath, measured inward from the outer surface of the side wall: (train width - gauge) / 2 + 0.2. The available central aisle width is gauge - 0.4 m
-- Vertical constraint: remains at 0.25D, though this does not need to be used.
+- Vertical constraint: remains at 0.1D, though this does not need to be used.
 - Gauge changes may conflict with the required minimum aisle width. This is to be treated similarly with the other invalid-design errors. But instead of recoloring bogies, overlay a red dotted-line rectangles representing wheel envelopes on the train's frontal view to show the error.
 
 Other changes:

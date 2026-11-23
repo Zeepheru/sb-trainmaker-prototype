@@ -10,7 +10,7 @@ may have to be used for gauges, in future power supply config as well
 
 ## Bugs
 
-The `Car types` panel appears split initially upon loading, with the header in one column and the contents in the next. This fixes itself when the panel is first interacted with. Seems to be a problem with multicol not applying break-inside: avoid on the initial render. Use flex-wrap?
+The `Car types` panel previously appeared split initially upon loading, with the header in one column and the contents in the next. This fixes itself when the panel is first interacted with. Seems to be a problem with multicol not applying break-inside: avoid on the initial render. Use flex-wrap? This is still a problem even if it doesn't split initially, but the location changes immediately upon interaction.
 
 ## Minor Changes
 
@@ -26,6 +26,7 @@ Data:
 
 UI:
 
+- Set "Both" as the default Set composition view
 - Add the following sets of paired fields, where the two are permanently tied to each other by some mathematical operation:
   - Purchase costs: in addition to the current `Purchase cost per car`, add `Purchase cost per x-car set`
   - Car type parameters: in addition to the current `Car length (incl. gap)`, add `Car length (excl. gap)`.
@@ -33,7 +34,7 @@ UI:
 - Introduce sub-headings within parameter group panels
 - Move `Door Width` from `Cars/Global interior parameters` to `Cars/Door positioning`. Rename `Cars/Door positioning` to simple `Cars/Doors` with sub-headings for Overall (choose a different name) and Positioning.
 - For `Cars/Global interior parameters`: Rename to `Cars/Train-wide parameters`. Add External (choose a different name) and Interior sub-headings. Move current parameters to Interior. Add train width (train-wide value) to External.
-- Change all paramater group panel headers to have capitalized first letters on every word.
+- Change all parameter group panel headers to have capitalized first letters on every word.
 - in `Sets`, The reverse car button should just be a button that switches direction, rather than representing two different "forward" and "reverse" states.
 
 Discussion:
@@ -46,6 +47,8 @@ A more intuitive (perhaps slider-based) way of inputting the acceleration curve 
 
 - Or maybe a directly editable velocity-accel graph omg
 - This graph can be reused in future for proper empirical implementations :)))))
+
+Sidebar may need some stat to show lengths of trains/number of sets
 
 ### Future
 
