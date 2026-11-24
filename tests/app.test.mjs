@@ -19,6 +19,7 @@ import {
   StatsSidebar,
 } from "../src/components/train-editor.jsx";
 import { TrainBlueprint, FrontView } from "../src/components/train-blueprint.jsx";
+import { CostTab } from "../src/components/performance-panel.jsx";
 import { DropdownSelect } from "../src/components/dropdown.jsx";
 import { DECK_MODES, DESIGN_PARAMETERS, GEOMETRY } from "../src/design-config.ts";
 import { calculateCar, initialDesign, normalizeDesign, doorSectionBounds } from "../src/train-model.ts";
@@ -185,7 +186,7 @@ test("car type table selects whole rows, renames with a separate field, and edit
   assert.equal(h.get().typeId, "type-1");
   assert.equal(input().props.value, "Car type 1");
   assert.ok(all(row("type-1")).some((n) => n.props?.["aria-label"] === "Default type"));
-  assert.ok(nodes().some((n) => n.props?.disabled && n.props.children === "default type"));
+  assert.ok(nodes().some((n) => n.props?.disabled && n.props.children === "Default type"));
   row(second).props.onClick();
   assert.equal(input().props.value, "Renamed type");
   nodes().find((n) => n.props?.label === "Edit type").props.onClick();
@@ -605,6 +606,7 @@ test("Cars and Sets selectors expose named views, with independent set scaling",
     ["simplified", "side-on", "top-down", "both"],
   );
   assert.equal(navigator().props.fitAll, true);
+  assert.equal(navigator().props.view, "both");
   selector("set-interior-view").props.onValueChange("both");
   selector("set-view-scale").props.onValueChange("standard");
   assert.equal(navigator().props.view, "both");
@@ -823,7 +825,7 @@ test("sidebar wheel cores use the configured diameter; car interiors show no ill
         assert.ok(flange.props.y < design.globals.maxHeight - 2 * radius);
         assert.ok(flange.props.y + flange.props.height > design.globals.maxHeight);
       }
-      close(flanges[1].props.x - flanges[0].props.x - flanges[0].props.width, design.globals.gauge);
+      close(flanges[1].props.x - flanges[0].props.x - flanges[0].props.width, design.globals.gauge / 1000);
       assert.equal(
         side.some((n) => n.props?.["data-wheel-flange"]),
         false,
@@ -853,11 +855,11 @@ test("side body includes the lowest floor thickness; front body uses the over-wh
       harness(() => TrainBlueprint({ globals: d.globals, layout, view: "side-on" })).render(),
     );
     const body = profile.find((n) => n.props?.["data-side-body"]);
-    assert.ok(Math.abs(body.props.height - interiorY - GEOMETRY.floor) < 1e-7);
+    assert.ok(Math.abs(body.props.height - interiorY - GEOMETRY.externalFloor) < 1e-7);
     assert.ok(profile.some((n) => n.type === "line" && n.props.y1 === interiorY && n.props.y2 === interiorY));
     const frontBody = front.find((n) => n.props?.["data-front-body"]);
     assert.ok(Math.abs(frontBody.props.y + frontBody.props.height -
-      (d.globals.maxHeight - d.globals.midFloorHeight + GEOMETRY.floor)) < 1e-7);
+      (d.globals.maxHeight - d.globals.midFloorHeight + GEOMETRY.externalFloor)) < 1e-7);
     assert.equal(front.some((n) => n.type === "line" && n.props.y1 === interiorY), false);
   }
 });
@@ -1008,12 +1010,12 @@ test("set front view ignores editor selection and outlines only cars in set orde
   const g = h.get().design.globals;
   const body = marked("data-front-body");
   assert.equal(body.props.y, g.maxHeight - h.get().stats.layouts["type-1"].height);
-  assert.equal(body.props.height, h.get().stats.layouts["type-1"].height - g.midFloorHeight + GEOMETRY.floor);
+  assert.equal(body.props.height, h.get().stats.layouts["type-1"].height - g.midFloorHeight + GEOMETRY.externalFloor);
   assert.equal(marked("data-upper-extension").props.d,
     `M0 ${body.props.y} V${g.maxHeight - 5} H${g.width} V${body.props.y}`);
-  const bottom = g.maxHeight - (g.midFloorHeight - GEOMETRY.floor);
+  const bottom = g.maxHeight - (g.midFloorHeight - GEOMETRY.externalFloor);
   assert.equal(marked("data-lower-extension").props.d,
-    `M0 ${bottom} V${g.maxHeight - (g.lowerFloorHeight - GEOMETRY.floor)} H${g.width} V${bottom}`);
+    `M0 ${bottom} V${g.maxHeight - (g.lowerFloorHeight - GEOMETRY.externalFloor)} H${g.width} V${bottom}`);
   const withExtensions = front();
   h.get().selectType("type-1");
   assert.deepEqual(front(), withExtensions);
@@ -1147,4 +1149,72 @@ test("removing the front Jacobs car uses the surviving rear car's outer offset",
   h.get().deleteInstance();
   assert.equal(h.get().design.bogies.mode, "standard");
   assert.equal(h.get().design.bogies.offset, 4);
+});
+
+test("paired car lengths and purchase costs follow the same underlying parameters", () => {
+  const h = designerHarness();
+  const cars = harness(() => CarsTab({ designer: h.get() }));
+  const carField = (name) => all(cars.render()).find(n => n.props?.name === name);
+  carField("bodyLength").props.onChange(19.8);
+  assert.equal(h.get().type.length, 20.1);
+  assert.equal(carField("length").props.value, 20.1);
+  carField("length").props.onChange(22);
+  assert.equal(carField("bodyLength").props.value, 21.7);
+  h.get().updateGlobal("interCarGap", 0.35);
+  assert.equal(carField("bodyLength").props.value, 21.65);
+  assert.equal(carField("bodyLength").props.parameter.min, DESIGN_PARAMETERS.length.min - 0.35);
+  assert.ok(carField("interCarGap"));
+  h.get().addInstance(1);
+  const costs = harness(() => CostTab({ designer: h.get() }));
+  const setCost = () => all(costs.render()).find(n => n.type === Field && n.props.name === "setCost").props;
+  assert.equal(setCost().parameter.label, "Purchase cost per 2-car set");
+  assert.equal(setCost().value, h.get().design.globals.carCost * 2);
+  setCost().onChange(6000000);
+  assert.equal(h.get().design.globals.carCost, 3000000);
+  h.get().addInstance(2);
+  assert.equal(setCost().value, 9000000);
+  assert.equal(setCost().parameter.label, "Purchase cost per 3-car set");
+});
+test("minor UI changes group train-wide and door fields and keep Reverse as a plain action", () => {
+  const h = designerHarness();
+  h.get().selectInstance("car-1");
+  const carNodes = all(harness(() => CarsTab({ designer: h.get() })).render());
+  const globalPanel = carNodes.find(n => n.type === ConfigPanel && n.props.id === "car-global-interior");
+  const doorPanel = carNodes.find(n => n.type === ConfigPanel && n.props.id === "car-doors");
+  assert.equal(globalPanel.props.title, "Train-Wide Parameters");
+  assert.equal(doorPanel.props.title, "Doors");
+  assert.ok(all(globalPanel).some(n => n.type === GlobalField && n.props.name === "width"));
+  assert.ok(!all(globalPanel).some(n => n.props?.name === "doorWidth"));
+  assert.ok(all(doorPanel).some(n => n.type === GlobalField && n.props.name === "doorWidth"));
+  const sets = harness(() => SetsTab({ designer: h.get(), onEditType() {} }));
+  const reverse = () => all(sets.render()).find(n => n.props?.label === "Reverse car").props;
+  assert.equal(reverse().variant, "outline");
+  assert.equal(reverse()["aria-pressed"], undefined);
+  reverse().onClick();
+  assert.equal(h.get().design.cars[0].reversed, true);
+  assert.equal(reverse().variant, "outline");
+  h.get().addInstance(1);
+  const sidebar = all(harness(() => StatsSidebar({ designer: h.get() })).render());
+  const row = sidebar.find(n => n.props?.className === "stat" && all(n).some(c => c.type === "dt" && c.props.children[0] === "Cars"));
+  assert.equal(all(row).find(n => n.props?.value).props.value, "1 (2) · 2–6");
+  const physical = harness(() => PhysicalTab({ designer: h.get() }));
+  const notes = () => all(physical.render()).find(n => n.type === "textarea");
+  notes().props.onChange({ target: { value: "Train-specific notes\nSecond line" } });
+  assert.equal(notes().props.value, "Train-specific notes\nSecond line");
+});
+
+test("initializing, resetting and loading keep a type selected without selecting an instance", () => {
+  const h = designerHarness();
+  assert.equal(h.get().instanceId, null);
+  assert.equal(h.get().typeId, h.get().design.carTypes[0].id);
+  h.get().selectInstance("car-1");
+  assert.equal(h.get().instanceId, "car-1");
+  h.get().resetAll();
+  assert.equal(h.get().instanceId, null);
+  assert.equal(h.get().typeId, h.get().design.carTypes[0].id);
+  const design = structuredClone(h.get().design);
+  h.get().selectInstance("car-1");
+  h.get().applyPreset({ version: 2, name: "Loaded", design });
+  assert.equal(h.get().instanceId, null);
+  assert.equal(h.get().typeId, design.carTypes[0].id);
 });

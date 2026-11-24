@@ -33,7 +33,7 @@ export function cabinHeight(g: GlobalConfig, level: DeckLevel, t?: CarType): num
   return override?.enabled ? (override.value ?? g.cabinHeight) : g.cabinHeight;
 }
 export const upperElevation = (g: GlobalConfig, mode: DeckMode, t?: CarType) =>
-  lowerElevation(g, mode) + cabinHeight(g, "lower", t) + A.deck;
+  lowerElevation(g, mode) + cabinHeight(g, "lower", t) + A.internalFloor;
 export const isDouble = (mode: DeckMode) => mode !== "uniform" && mode !== "low";
 export function minimumHeight(g: GlobalConfig, mode: DeckMode, t?: CarType): number {
   if (g.uniformLowFloor) return round(lowFloor(g) + g.cabinHeight + A.roof);
@@ -49,7 +49,7 @@ const stairRun = (height: number) => Math.max(A.minStairRun, Math.abs(height) / 
 function runs(g: GlobalConfig, mode: DeckMode, t?: CarType) {
   const down = stairRun(g.midFloorHeight - lowFloor(g));
   const up = stairRun(upperElevation(g, mode, t) - g.midFloorHeight);
-  const through = stairRun(cabinHeight(g, "lower", t) + A.deck);
+  const through = stairRun(cabinHeight(g, "lower", t) + A.internalFloor);
   return {
     down,
     up,
@@ -606,7 +606,7 @@ export function editGlobal(
     for (const t of next.carTypes) t.mode = "uniform";
     if (value) next.bogies.diameter = Math.min(next.bogies.diameter, 800);
     else {
-      const required = 1.1 * next.bogies.diameter / 1000 + A.floor;
+      const required = 1.1 * next.bogies.diameter / 1000 + A.externalFloor;
       next.globals.midFloorHeight = round(Math.max(P.midFloorHeight.min,
         Math.ceil((required - EPS) / P.midFloorHeight.step) * P.midFloorHeight.step));
     }

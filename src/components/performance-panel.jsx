@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { accelerationProfile } from "../performance.ts";
+import { Field } from "./controls.jsx";
+import { DESIGN_PARAMETERS as P } from "../design-config.ts";
 import { ConfigPanel, GlobalField } from "./train-editor.jsx";
 
 export function PerformanceTab({ designer: d }) {
@@ -19,7 +21,7 @@ export function PerformanceTab({ designer: d }) {
       </ConfigPanel>
       <ConfigPanel
         id='performance-graphs'
-        title='Acceleration profile'
+        title='Acceleration Profile'
         description='The game’s speed-dependent acceleration curve, with 0.5 s simulation ticks and jerk-limited acceleration. Hover or focus a graph to inspect samples.'
       >
         <p className='help'>
@@ -98,12 +100,27 @@ export function PerformanceTab({ designer: d }) {
   );
 }
 export function CostTab({ designer: d }) {
+  const cars = d.design.cars.length;
   return (
     <div className='configuration'>
-      <ConfigPanel id='cost-purchase' title='Purchase costs'>
-        <GlobalField designer={d} name='carCost' />
+      <ConfigPanel id='cost-purchase' title='Purchase Costs'>
+        <div className='fields'>
+          <GlobalField designer={d} name='carCost' />
+          <Field
+            name='setCost'
+            parameter={{
+              ...P.carCost,
+              label: `Purchase cost per ${cars}-car set`,
+              max: P.carCost.max * cars,
+              step: P.carCost.step * cars,
+              coarseStep: P.carCost.coarseStep * cars,
+            }}
+            value={d.design.globals.carCost * cars}
+            onChange={(cost) => d.updateGlobal("carCost", cost / cars)}
+          />
+        </div>
       </ConfigPanel>
-      <ConfigPanel id='cost-operating' title='Operating costs'>
+      <ConfigPanel id='cost-operating' title='Operating Costs'>
         <div className='fields'>
           {["trainHourlyCost", "carHourlyCost"].map((name) => (
             <GlobalField key={name} designer={d} name={name} />

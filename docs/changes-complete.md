@@ -169,3 +169,27 @@ Other changes:
 6: Draw a rectangle starting at low-floor underside. Use dotted lines for the raised wheel housings.
 
 7: Bogie-to-bogie overlap should be an error.
+
+## Minor Changes
+
+Data:
+
+- Set default cabin interior height to 2 m
+- Change all height (floor heights, cabin heights, and external heights) fields' steps to 0.01, coarse step 0.1
+- Change these units to mm: rail gauge
+- Add a "notes" section to what is currently the `Physical` tab. This is for train-specific comments and notes.
+- Change what is currently floor thickness and roof thickness to: roof thickness, internal floor thickness (used between decks), external floor thickness (under the lowest deck) - use more appropriate names if necessary.
+
+UI:
+
+- Set "Both" as the default Set composition view
+- Add the following sets of paired fields, where the two are permanently tied to each other by some mathematical operation:
+  - Purchase costs: in addition to the current `Purchase cost per car`, add `Purchase cost per x-car set`
+  - Car type parameters: in addition to the current `Car length (incl. gap)`, add `Car length (excl. gap)`.
+- Add the train-wide inter-car gap field to `Car type parameters`.
+- In the stats sidebar, add a `Cars` statistic under `Cars per set`, with the same "per car (per set) · min-max" format.
+- Introduce sub-headings within parameter group panels
+- Move `Door Width` from `Cars/Global interior parameters` to `Cars/Door positioning`. Rename `Cars/Door positioning` to simple `Cars/Doors` with sub-headings for Overall (choose a different name) and Positioning.
+- For `Cars/Global interior parameters`: Rename to `Cars/Train-wide parameters`. Add External (choose a different name) and Interior sub-headings. Move current parameters to Interior. Add train width (train-wide value) to External.
+- Change all parameter group panel headers to have capitalized first letters on every word.
+- in `Sets`, The reverse car button should just be a button that switches direction, rather than representing two different "forward" and "reverse" states.

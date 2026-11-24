@@ -894,3 +894,28 @@ summary:focus-visible {
 .error-tab, .design-errors { color: var(--diagram-error); }
 .design-errors { padding-left: 20px; font-size: 12px; }
 .design-errors li + li { margin-top: 8px; }
+
+.parameter-heading {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.parameter-heading:first-child {
+  margin-top: 0;
+}
+.train-notes {
+  width: 100%;
+  min-height: 110px;
+  padding: 8px 12px;
+  border: 1px solid hsl(var(--input));
+  border-radius: 6px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.train-notes:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}

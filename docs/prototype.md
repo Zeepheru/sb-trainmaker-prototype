@@ -8,6 +8,8 @@ The presets toolbar stays above a statistics sidebar and tabbed editor. The side
 
 Tabs are Physical (initial), Sets, Cars, Performance and Cost. Errors is enabled and highlighted when bogie or wheel-housing errors exist. Invalid wheel configurations remain editable, render normally with offending bogies highlighted, and can be saved/exported as drafts. Other geometry keeps its existing automatic constraints. Debug appears with `?debug` and provides browser-preset deletion controls. Track assignments remain a placeholder for future work.
 
+Panels have independent collapse buttons and title-cased headers. Doors and Train-Wide Parameters use Dimensions/Positioning and Dimensions/Interior subheadings respectively. Door width is in Cars / Doors; train width is also exposed in Cars / Train-Wide Parameters. The Physical tab includes multiline train notes, saved with the design and included in JSON presets.
+
 Panels have independent collapse buttons. Numeric fields use typed inputs between horizontal minus/plus buttons. There is no super-compact mode or default slider. Selectors use arrow buttons and a styled dropdown; toggles use arrows around On/Off. Tooltips contain descriptions, bounds and step information. Reset all restores the design without deleting saved presets.
 
 Configuration panels use CSS columns with a preferred width of 360 px and 12 px spacing. The column count adapts to the available width, and panels stay intact. Panels flow down each column, so differing heights do not leave gaps between shared grid rows. Collapsing a panel can rebalance the columns.
@@ -42,6 +44,8 @@ The Cars navigator highlights every occurrence of the selected type. Its control
 
 Editor metadata is in `src/design-config.ts`. Every numeric parameter has a label, unit, bounds, step, default and optional coarse increment. The reusable seat solver retains its assumptions in `src/config.ts`.
 
+All floor, cabin, and external height fields use 0.01 m increments and 0.1 m Shift increments. Rail gauge is configured and stored in millimetres (600–1800 mm, step 1 mm, Shift step 100 mm); drawing and clearance calculations convert it to metres.
+
 Key defaults:
 
 | Parameter                                 | Default                   |
@@ -52,8 +56,8 @@ Key defaults:
 | Maximum external height                   | 5.5 m                     |
 | Mid floor elevation                       | 1.1 m above rail          |
 | Lower floor elevation                     | Unset; 0.35 m when needed |
-| Cabin internal height                     | 2.1 m                     |
-| Gauge                                     | 1.435 m                   |
+| Cabin internal height                     | 2 m                       |
+| Gauge                                     | 1435 mm                   |
 | Doors per side on the initial uniform car | 3                         |
 | Door width                                | 1.4 m                     |
 | Minimum aisle width                       | 0.6 m                     |
@@ -64,9 +68,13 @@ Key defaults:
 
 Car lengths range from 2–40 m, subject to deck feasibility. Door counts allow zero and are limited by their floor section. Standing density ranges from 3–8 passengers/m². Seat dimensions and aisle limits retain the earlier prototype's ranges.
 
-Geometric assumptions include 100 mm walls, 150 mm deck/floor/roof thicknesses, minimum cabin headroom of 1.8 m, minimum middle deck spans of 1 m; end mid-floor spans may shrink to zero, and a minimum clear lower/upper segment of 1 m. Stair run is the height difference divided by 0.8, with a minimum 0.6 m run. These are prototype constants, editable separately from geometry.
+Geometric assumptions include 100 mm walls and three independent fixed thicknesses of 150 mm each: external floor (`GEOMETRY.externalFloor`, below the lowest deck), internal floor (`GEOMETRY.internalFloor`, between decks), and roof (`GEOMETRY.roof`). Other assumptions include minimum cabin headroom of 1.8 m, minimum middle deck spans of 1 m; end mid-floor spans may shrink to zero, and a minimum clear lower/upper segment of 1 m. Stair run is the height difference divided by 0.8, with a minimum 0.6 m run. These remain modelling constants rather than user-configurable parameters.
 
 Seat depth is 0.5 m, exposed seat-edge clearance is 0.25 m, and box seating has a 0.6 m facing-seat gap.
+
+Purchase costs expose linked per-car and per-set fields; the latter follows the current number of cars in one set. Cars exposes linked lengths including and excluding the global inter-car gap, plus the train-wide gap field. Editing either member updates the same underlying value, and derived fields follow car-count/gap changes. The sidebar includes Cars below Cars per set using the same per-car (per-set) and train-range format as other additive statistics.
+
+Set composition initially shows Both. Reverse car is a plain action button with no pressed state; outward-facing driving-end restrictions still apply.
 
 ## Length and height conventions
 

@@ -113,7 +113,7 @@ test('uniform low floor requires full housing coverage; width conflicts are sepa
   d=normalizeDesign(d);
   assert.ok(report(d).errors.some(e=>e.includes('coverage')));
   d=lowFloorCovered();
-  d=editGlobal(d,'gauge',0.6);
+  d=editGlobal(d,'gauge',600);
   assert.equal(report(d).aisleError,true);
   assert.ok(report(d).bogies.every(b=>b.errors.length===0),'aisle width errors highlight the frontal housings');
 });

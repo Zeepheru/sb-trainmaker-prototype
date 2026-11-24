@@ -17,7 +17,7 @@ export type Selection = { kind: "section"; key: string } | { kind: "end"; index:
 export function useDesigner() {
   const [design, setDesign] = useState(initialDesign);
   const [typeId, setTypeId] = useState("type-1");
-  const [instanceId, setInstanceId] = useState<string | null>("car-1");
+  const [instanceId, setInstanceId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Selection>(null);
   const [copyMode, setCopyMode] = useState(false);
   const [message, setMessage] = useState("");
@@ -188,14 +188,12 @@ export function useDesigner() {
   function applyPreset(preset: DesignPreset) {
     commit(preset.design);
     selectType(preset.design.carTypes[0].id);
-    setInstanceId(preset.design.cars[0].id);
     setMessage("Loaded " + preset.name + ".");
   }
   function resetAll() {
     const next = initialDesign();
     setDesign(next);
     selectType(next.carTypes[0].id);
-    setInstanceId(next.cars[0].id);
     setMessage("Design reset.");
   }
   function deselectSection() {
@@ -218,6 +216,7 @@ export function useDesigner() {
     message,
     typeId: type.id,
     instanceId,
+    updateNotes: (notes: string) => setDesign(current => ({ ...current, notes })),
     updateGlobal,
     updateType,
     selectType,

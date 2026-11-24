@@ -8,18 +8,19 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
   // Set order, rather than editor selection, determines the solid body outline.
   // All heights are measured above rail; SVG coordinates increase downwards.
   const h = g.maxHeight;
+  const gauge = g.gauge / 1000;
   const frontHeight = layouts[0].height;
-  const underside = (g.uniformLowFloor ? g.lowerFloorHeight : g.midFloorHeight) - A.floor;
+  const underside = (g.uniformLowFloor ? g.lowerFloorHeight : g.midFloorHeight) - A.externalFloor;
   const lowestFloor = Math.min(
     underside,
-    ...layouts.flatMap((layout) => layout.decks.map((deck) => deck.elevation - A.floor)),
+    ...layouts.flatMap((layout) => layout.decks.map((deck) => deck.elevation - A.externalFloor)),
   );
   const tallestHeight = Math.max(...layouts.map((layout) => layout.height));
   const top = h - frontHeight;
   const bottom = h - underside;
   const dimensionY = h + 0.4;
-  const left = (g.width - g.gauge) / 2,
-    right = left + g.gauge;
+  const left = (g.width - gauge) / 2,
+    right = left + gauge;
   const wheel = wheelGeometry(diameter);
   const axleY = h - wheel.radius;
   return (
@@ -29,7 +30,7 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
       width={(g.width + 0.8) * FRONT_VIEW_SCALE}
       height={(h + 1.4) * FRONT_VIEW_SCALE}
       role='img'
-      aria-label={`Set front view: ${g.width} m wide, front car ${frontHeight.toFixed(2)} m high, maximum height ${h.toFixed(2)} m, ${g.gauge} m rail gauge`}
+      aria-label={`Set front view: ${g.width} m wide, front car ${frontHeight.toFixed(2)} m high, maximum height ${h.toFixed(2)} m, ${g.gauge} mm rail gauge`}
     >
       <line data-height-limit x1='0' x2={g.width} y1='0' y2='0' strokeDasharray='.025 .075' strokeLinecap='round' />
       <text x={g.width / 2} y={-0.16}>
@@ -53,7 +54,7 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
         />
       )}
       {g.uniformLowFloor && [0, 1].map(side => {
-        const width = (g.width - g.gauge) / 2 + 0.2;
+        const width = (g.width - gauge) / 2 + 0.2;
         const top = 1.1 * diameter / 1000;
         const housingHeight = aisleError ? top : Math.max(0, top - underside);
         return housingHeight > 0 && <rect key={side} data-wheel-housing data-invalid={aisleError}
@@ -154,7 +155,7 @@ function drawProfile(g, layout, reversed, envelopes = []) {
           x='0'
           y='0'
           width={L}
-          height={layout.height - Math.min(...layout.decks.map((d) => d.elevation)) + A.floor}
+          height={layout.height - Math.min(...layout.decks.map((d) => d.elevation)) + A.externalFloor}
           fill='var(--diagram-bg)'
         />
         {layout.decks.map((deck) => (

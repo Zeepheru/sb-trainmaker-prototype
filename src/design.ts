@@ -10,7 +10,7 @@ export interface GlobalConfig {
   midFloorHeight: number;
   lowerFloorHeight: number | null;
   cabinHeight: number;
-  gauge: number;
+  gauge: number; // millimetres
   doorWidth: number;
   aisleWidth: number;
   gangwayWidth: number;
@@ -84,6 +84,7 @@ export interface BogieConfig {
   articulatedAxles: 1 | 2;
 }
 export interface Design {
+  notes: string;
   bogies: BogieConfig;
   globals: GlobalConfig;
   carTypes: CarType[];

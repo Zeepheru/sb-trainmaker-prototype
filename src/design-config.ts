@@ -4,8 +4,8 @@ import type { Parameter } from "./types.ts";
 
 export const GEOMETRY = {
   wall: ASSUMPTIONS.wall,
-  floor: 0.15,
-  deck: 0.15,
+  externalFloor: 0.15, // Structure beneath the lowest interior floor.
+  internalFloor: 0.15, // Structure between passenger decks.
   roof: 0.15,
   minMidFloor: 0.7,
   minLowerFloor: 0.2,
@@ -38,11 +38,11 @@ const number = (
 export const DESIGN_PARAMETERS = {
   width: number("Car width", 2.2, 3.6, 0.05, 2.8),
   interCarGap: number("Inter-car gap", 0, 1, 0.05, 0.3),
-  maxHeight: number("Maximum external height", 2.5, 8, 0.05, 5.5),
-  midFloorHeight: number("Mid floor height", GEOMETRY.minMidFloor, 1.6, 0.05, 1.1),
-  lowerFloorHeight: number("Lower floor height", GEOMETRY.minLowerFloor, 1, 0.05, 0.35),
-  cabinHeight: number("Default cabin height", GEOMETRY.minCabin, 3, 0.05, 2.1),
-  gauge: number("Rail gauge", 0.6, 1.8, 0.001, 1.435, "m", 0.1),
+  maxHeight: number("Maximum external height", 2.5, 8, 0.01, 5.5, "m", 0.1),
+  midFloorHeight: number("Mid floor height", GEOMETRY.minMidFloor, 1.6, 0.01, 1.1, "m", 0.1),
+  lowerFloorHeight: number("Lower floor height", GEOMETRY.minLowerFloor, 1, 0.01, 0.35, "m", 0.1),
+  cabinHeight: number("Default cabin height", GEOMETRY.minCabin, 3, 0.01, 2, "m", 0.1),
+  gauge: number("Rail gauge", 600, 1800, 1, 1435, "mm", 100),
   doorWidth: number("Door width", 0.8, 2, 0.05, 1.4),
   aisleWidth: number("Minimum aisle width", 0.4, 1.2, 0.05, 0.6),
   gangwayWidth: number("Gangway width", 0.5, 2.4, 0.05, 1),
@@ -65,7 +65,7 @@ export const DESIGN_PARAMETERS = {
   doorCount: number("Doors per side", 0, 12, 1, 3, "", 2),
   offset: number("Offset", 0, 40, 0.05, 1.5),
   endLength: number("End occupied length", 0, 20, 0.05, 0),
-  externalHeight: number("Car external height", 2.5, 8, 0.05, 3.5),
+  externalHeight: number("Car external height", 2.5, 8, 0.01, 3.5, "m", 0.1),
 };
 export const DECK_MODES: Record<DeckMode, string> = {
   uniform: "Uniform deck",
@@ -117,7 +117,7 @@ export function newCarType(id = "type-1", name = "Car type 1"): CarType {
     mode: "uniform",
     offsets: [2, 2, 2, 2],
     heightMode: "minimum",
-    externalHeight: 3.35,
+    externalHeight: 3.25,
     ends: [
       { length: 0, kind: "occupied", aisle: true, driving: false },
       { length: 0, kind: "occupied", aisle: true, driving: false },
@@ -128,6 +128,7 @@ export function newCarType(id = "type-1", name = "Car type 1"): CarType {
 }
 export function newDesign(): Design {
   return {
+    notes: "",
     bogies: {
       diameter: 650, axles: 2, wheelbase: 2, mode: "standard", alignment: "offset",
       offset: 2.5, centerDistance: 14.7, frontOffset: 2.5, rearOffset: 2.5,

@@ -92,6 +92,7 @@ export interface BogieReport {
 }
 export function calculateBogies(design: Design, layouts: Record<string, CarLayout>): BogieReport {
   const g = design.globals, b = design.bogies, cars = setCarPositions(design);
+  const gauge = g.gauge / 1000; // Geometry uses metres; configuration uses millimetres.
   const bogies: PlacedBogie[] = [];
   const add = (x: number, axles = b.axles, articulated = false) => {
     bogies.push({ id: `Bogie ${bogies.length + 1}`, x, axles, articulated,
@@ -113,7 +114,7 @@ export function calculateBogies(design: Design, layouts: Record<string, CarLayou
     const end = cars.at(-1)!.start + cars.at(-1)!.length - rear;
     for (let i = 0; i < b.count; i++) add(start + (end - start) * i / (b.count - 1));
   }
-  const aisleError = g.uniformLowFloor && g.gauge - 0.4 < g.aisleWidth - EPS;
+  const aisleError = g.uniformLowFloor && gauge - 0.4 < g.aisleWidth - EPS;
   const error = (bogie: PlacedBogie, text: string) => {
     if (!bogie.errors.includes(text)) bogie.errors.push(text);
   };
@@ -133,7 +134,7 @@ export function calculateBogies(design: Design, layouts: Record<string, CarLayou
       const z = car.reversed ? car.length - (hit.start - car.start) : hit.end - car.start;
       const label = `Car ${car.index + 1}`;
       if (g.uniformLowFloor) {
-        const sideWidth = Math.min((g.width - g.gauge) / 2 + 0.2,
+        const sideWidth = Math.min((g.width - gauge) / 2 + 0.2,
           aisleError ? (g.width - g.aisleWidth) / 2 : Infinity);
         const x = Math.max(A.wall, a), end = Math.min(car.length - A.wall, z);
         const required = [A.wall, g.width - sideWidth].map(y => ({ x, y,
@@ -150,7 +151,7 @@ export function calculateBogies(design: Design, layouts: Record<string, CarLayou
             end: d.end >= car.length - A.wall - EPS ? car.length : d.end }));
         const covered = supports.reduce((sum, d) => sum + Math.max(0, Math.min(z, d.end) - Math.max(a, d.start)), 0);
         if (covered < z - a - EPS) error(bogie, `${label}: constraint envelope is not entirely below a deck at mid-floor elevation.`);
-        if (bogie.height > g.midFloorHeight - A.floor + EPS)
+        if (bogie.height > g.midFloorHeight - A.externalFloor + EPS)
           error(bogie, `${label}: wheel clearance intersects the physical floor underside.`);
         for (const stair of layout.stairs.filter(s => s.level === "lower" && !s.turn)) {
           const x1 = Math.max(a, stair.x), x2 = Math.min(z, stair.x + stair.width);
@@ -159,7 +160,7 @@ export function calculateBogies(design: Design, layouts: Record<string, CarLayou
           const startH = stair.front ? stair.targetElevation : deck.elevation;
           const endH = stair.front ? deck.elevation : stair.targetElevation;
           const elevation = (x: number) => startH + (endH - startH) * (x - stair.x) / stair.width;
-          if (Math.min(elevation(x1), elevation(x2)) - A.floor < bogie.height - EPS)
+          if (Math.min(elevation(x1), elevation(x2)) - A.externalFloor < bogie.height - EPS)
             error(bogie, `${label}: constraint envelope intersects a transition stair underside.`);
         }
       }
@@ -198,6 +199,6 @@ export function calculateBogies(design: Design, layouts: Record<string, CarLayou
     typeEnvelopes[id] = union;
   }
   const errors = bogies.flatMap(bogie => bogie.errors.map(message => `${bogie.id}: ${message}`));
-  if (aisleError) errors.push(`Wheel housings leave ${(g.gauge - 0.4).toFixed(2)} m for the aisle; at least ${g.aisleWidth.toFixed(2)} m is required.`);
+  if (aisleError) errors.push(`Wheel housings leave ${(gauge - 0.4).toFixed(2)} m for the aisle; at least ${g.aisleWidth.toFixed(2)} m is required.`);
   return { bogies, errors, typeEnvelopes, aisleError, length: cars.at(-1)!.slotEnd };
 }

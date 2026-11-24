@@ -173,7 +173,7 @@ export function validatePreset(value: unknown): { preset: DesignPreset; adjusted
       bogies[key] = v;
     }
   }
-  const requested = { globals, carTypes, cars, defaultTypeId, bogies };
+  const requested = { notes: str(input.notes, "", "notes"), globals, carTypes, cars, defaultTypeId, bogies };
   const design = normalizeDesign(requested);
   return {
     preset: {

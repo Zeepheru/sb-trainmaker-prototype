@@ -1,3 +1,4 @@
+import { DESIGN_PARAMETERS as P } from "../src/design-config.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -339,9 +340,9 @@ test("asymmetric cabin heights set upper elevation and each ceiling across doubl
     const base = mode === "double-uniform" ? d.globals.midFloorHeight : d.globals.lowerFloorHeight;
     for (const deck of l.decks) {
       close(deck.cabinHeight, deck.level === "lower" ? 2.4 : deck.level === "upper" ? 1.8 : d.globals.cabinHeight);
-      if (deck.level === "upper") close(deck.elevation, base + 2.4 + A.deck);
+      if (deck.level === "upper") close(deck.elevation, base + 2.4 + A.internalFloor);
     }
-    close(l.minimumHeight, base + 2.4 + A.deck + 1.8 + A.roof);
+    close(l.minimumHeight, base + 2.4 + A.internalFloor + 1.8 + A.roof);
     assert.deepEqual(normalizeDesign(d), d);
     const runs = l.stairs.map(s => s.width);
     const taller = overrideCabin(d, "upper", 2.3);
@@ -355,7 +356,7 @@ test("cabin overrides retain disabled values and clamp against height and stair 
   d = overrideCabin(d, "lower", 2.4);
   d = overrideCabin(d, "lower", 2.4, false);
   close(calculateCar(d.globals, d.carTypes[0]).decks.find(s => s.level === "upper").elevation,
-    d.globals.midFloorHeight + d.globals.cabinHeight + A.deck);
+    d.globals.midFloorHeight + d.globals.cabinHeight + A.internalFloor);
   assert.equal(d.carTypes[0].cabinHeights.lower.value, 2.4);
   d = overrideCabin(d, "lower", 2.4);
   d = editGlobal(d, "maxHeight", calculateCar(d.globals, d.carTypes[0]).minimumHeight);
@@ -382,7 +383,7 @@ test("train-wide changes preserve local heights and cannot invalidate inherited 
   d = overrideCabin(d, "upper", 2.4);
   d = editGlobal(d, "cabinHeight", 3);
   close(d.globals.cabinHeight, 3);
-  close(calculateCar(d.globals, d.carTypes[0]).minimumHeight, d.globals.midFloorHeight + 4.8 + A.deck + A.roof);
+  close(calculateCar(d.globals, d.carTypes[0]).minimumHeight, d.globals.midFloorHeight + 4.8 + A.internalFloor + A.roof);
   d = editGlobal(d, "maxHeight", 6.2);
   assert.equal(cabinHeightLimit(d.globals, d.carTypes[0], "lower").canInherit, false);
   assert.equal(overrideCabin(d, "lower", 2.4, false), d);
@@ -425,4 +426,18 @@ test("through-deck stairs share the same footprint on both decks and preserve th
       }
     }
   }
+});
+
+test("height metadata uses centimetre steps and gauge is stored in millimetres", () => {
+  const d = initialDesign();
+  close(d.globals.cabinHeight, 2);
+  assert.equal(d.globals.gauge, 1435);
+  for (const name of ["midFloorHeight", "lowerFloorHeight", "cabinHeight", "maxHeight", "externalHeight"]) {
+    assert.equal(P[name].step, 0.01);
+    assert.equal(P[name].coarseStep, 0.1);
+  }
+  const adjusted = editGlobal(d, "midFloorHeight", 1.13);
+  close(adjusted.globals.midFloorHeight, 1.13);
+  close(editGlobal(adjusted, "cabinHeight", 2.03).globals.cabinHeight, 2.03);
+  assert.equal(editGlobal(d, "gauge", 1067).globals.gauge, 1067);
 });

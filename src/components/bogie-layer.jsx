@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 export function BogieGlyph({ bogie, config, rail }) {
   const D = config.diameter / 1000, base = bogie.axles === 2 ? config.wheelbase : 0;
@@ -25,7 +25,9 @@ export function BogieGlyph({ bogie, config, rail }) {
 }
 export function SetBogieLayer({ navigator, report, config, rail, view, fitAll }) {
   const [bounds, setBounds] = useState(null);
-  useLayoutEffect(() => {
+  // The parent navigator ref is attached after child layout effects on mount.
+  // Subscribe after the commit so the initial measurement has its DOM element.
+  useEffect(() => {
     const element = navigator.current;
     if (!element || view === 'top-down' || view === 'simplified') return;
     const measure = () => {

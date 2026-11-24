@@ -116,3 +116,14 @@ test("example design imports without adjustment and filenames remain safe", asyn
   assert.equal(preset.version, 2);
   assert.equal(presetFilename("../My train / config"), "My-train-config.json");
 });
+
+test("train notes persist as plain text alongside millimetre gauge", () => {
+  const design = initialDesign();
+  design.notes = "Prototype notes\n<plain text>";
+  design.globals.gauge = 1067;
+  const preset = { version: 2, name: "Annotated train", design };
+  const loaded = parsePreset(serializePreset(preset)).preset.design;
+  assert.equal(loaded.notes, design.notes);
+  assert.equal(loaded.globals.gauge, 1067);
+  assert.throws(() => validatePreset({ ...preset, design: { ...design, notes: 42 } }), /notes must be text/);
+});
