@@ -20,15 +20,14 @@ await build({
 });
 await cp(path.join(root, "vendor"), path.join(output, "vendor"), { recursive: true });
 await cp(path.join(root, "src/styles.css"), path.join(output, "src/styles.css"));
-// Include the original gallery and runtime assets, without development tools.
+// Keep only the runtime, styling and font assets the built app needs; the demo
+// gallery (index.html + example/) and the raw component source (src/) are not
+// referenced, since the app bundles prototype-ui source during its own build.
 await mkdir(path.join(output, "prototype-ui"), { recursive: true });
 for (const asset of [
-  "index.html",
-  "src",
   "vendor",
   "styles",
   "fonts",
-  "example",
   "THIRD_PARTY_NOTICES.txt",
   "PROVENANCE.md",
 ]) {

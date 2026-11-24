@@ -606,7 +606,7 @@ export function editGlobal(
     for (const t of next.carTypes) t.mode = "uniform";
     if (value) next.bogies.diameter = Math.min(next.bogies.diameter, 800);
     else {
-      const required = 1.25 * next.bogies.diameter / 1000 + A.floor;
+      const required = 1.1 * next.bogies.diameter / 1000 + A.floor;
       next.globals.midFloorHeight = round(Math.max(P.midFloorHeight.min,
         Math.ceil((required - EPS) / P.midFloorHeight.step) * P.midFloorHeight.step));
     }

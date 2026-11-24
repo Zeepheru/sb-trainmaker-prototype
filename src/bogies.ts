@@ -7,7 +7,7 @@ const round = (n: number) => Number(n.toFixed(6));
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 export const bogieEnvelope = (b: BogieConfig, axles = b.axles) => ({
   width: (axles === 2 ? b.wheelbase : 0) + 1.5 * b.diameter / 1000,
-  height: 1.25 * b.diameter / 1000,
+  height: 1.1 * b.diameter / 1000,
 });
 export function setCarPositions(design: Design) {
   let position = 0;

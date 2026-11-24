@@ -15,7 +15,9 @@ function consist(lengths=[20,20]) {
 test('standard bogies use physical ends, shared center distances and explicit clearance envelopes',()=>{
   let d=consist([15,25]);
   assert.equal(report(d).errors.length,0);
-  assert.deepEqual(bogieEnvelope(d.bogies),{width:2.975,height:0.8125});
+  const env = bogieEnvelope(d.bogies);
+  close(env.width, 2.975);
+  close(env.height, 0.715);
   let cars=setCarPositions(d), bogies=report(d).bogies;
   close(bogies[0].x,cars[0].start+2.5);
   close(bogies[1].x,cars[0].start+cars[0].length-2.5);
@@ -124,7 +126,7 @@ test('low floor toggle caps diameter and returns to a uniform deck above the whe
   d=editGlobal(d,'lowerFloorHeight',1);
   assert.equal(d.globals.lowerFloorHeight,1);
   d=editGlobal(d,'uniformLowFloor',false);
-  assert.ok(d.globals.midFloorHeight-0.15>=1.25*d.bogies.diameter/1000-1e-7);
+  assert.ok(d.globals.midFloorHeight-0.15>=1.1*d.bogies.diameter/1000-1e-7);
   assert.ok(d.carTypes.every(t=>t.mode==='uniform'));
 });
 test('type overlays union actual occurrences, mirror local coordinates and exclude unused types',()=>{

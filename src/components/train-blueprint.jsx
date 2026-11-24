@@ -54,7 +54,7 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
       )}
       {g.uniformLowFloor && [0, 1].map(side => {
         const width = (g.width - g.gauge) / 2 + 0.2;
-        const top = 1.25 * diameter / 1000;
+        const top = 1.1 * diameter / 1000;
         const housingHeight = aisleError ? top : Math.max(0, top - underside);
         return housingHeight > 0 && <rect key={side} data-wheel-housing data-invalid={aisleError}
           x={side === 0 ? 0 : g.width - width} y={h - top} width={width} height={housingHeight}
