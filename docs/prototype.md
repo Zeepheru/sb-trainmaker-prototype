@@ -62,7 +62,7 @@ Key defaults:
 | Standing density                          | 4 passengers/m²           |
 | Sets per train                            | 1–3                       |
 
-Car lengths range from 3–40 m, subject to deck feasibility. Door counts allow zero and are limited by their floor section. Standing density ranges from 3–8 passengers/m². Seat dimensions and aisle limits retain the earlier prototype's ranges.
+Car lengths range from 2–40 m, subject to deck feasibility. Door counts allow zero and are limited by their floor section. Standing density ranges from 3–8 passengers/m². Seat dimensions and aisle limits retain the earlier prototype's ranges.
 
 Geometric assumptions include 100 mm walls, 150 mm deck/floor/roof thicknesses, minimum cabin headroom of 1.8 m, minimum middle deck spans of 1 m; end mid-floor spans may shrink to zero, and a minimum clear lower/upper segment of 1 m. Stair run is the height difference divided by 0.8, with a minimum 0.6 m run. These are prototype constants, editable separately from geometry.
 

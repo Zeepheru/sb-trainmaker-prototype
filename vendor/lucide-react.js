@@ -120,6 +120,18 @@ var MoveRight = createLucideIcon("MoveRight", [
   ["path", { d: "M2 12H22", key: "1m8cig" }]
 ]);
 
+// node_modules/lucide-react/dist/esm/icons/pencil.js
+var Pencil = createLucideIcon("Pencil", [
+  [
+    "path",
+    {
+      d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+      key: "1a8usu"
+    }
+  ],
+  ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
+]);
+
 // node_modules/lucide-react/dist/esm/icons/plus.js
 var Plus = createLucideIcon("Plus", [
   ["path", { d: "M5 12h14", key: "1ays0h" }],
@@ -142,6 +154,7 @@ export {
   Copy,
   MoveLeft,
   MoveRight,
+  Pencil,
   Plus,
   Trash
 };
@@ -160,6 +173,7 @@ lucide-react/dist/esm/icons/circle-help.js:
 lucide-react/dist/esm/icons/copy.js:
 lucide-react/dist/esm/icons/move-left.js:
 lucide-react/dist/esm/icons/move-right.js:
+lucide-react/dist/esm/icons/pencil.js:
 lucide-react/dist/esm/icons/plus.js:
 lucide-react/dist/esm/icons/trash.js:
 lucide-react/dist/esm/lucide-react.js:

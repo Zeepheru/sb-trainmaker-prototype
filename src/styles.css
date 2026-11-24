@@ -778,19 +778,65 @@ summary:focus-visible {
   flex-shrink: 0;
   align-self: center;
 }
+.type-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.type-table th {
+  padding: 0 8px 6px;
+  text-align: left;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  border-bottom: 1px solid hsl(var(--border));
+}
+.type-table th:last-child {
+  width: 112px;
+}
+.type-table td {
+  padding: 2px 0;
+}
+.type-table td:last-child,
+.type-table th:last-child {
+  text-align: right;
+  padding-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
 .type-row {
+  cursor: pointer;
+}
+.type-row:not(.selected):hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+.type-row.selected {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.type-row.selected .type-name:hover {
+  background: hsl(var(--primary));
+}
+.type-name-cell {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
+  gap: 4px;
 }
-.type-row > :first-child {
-  flex: 1;
-  justify-content: start;
+.type-table .type-name {
+  display: flex;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
   min-width: 0;
 }
-.type-row > span {
-  font-variant-numeric: tabular-nums;
+.type-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.type-default {
+  flex-shrink: 0;
+  margin-right: 12px;
 }
 .type-actions {
   margin-top: 12px;

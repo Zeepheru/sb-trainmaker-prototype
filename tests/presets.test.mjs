@@ -70,7 +70,7 @@ test("constraints are applied and the saved invalid flag is recalculated", () =>
   assert.equal(adjusted, true);
   assert.equal(preset.invalid, true); // Short car cannot accommodate the preserved bogie placement.
   assert.equal(preset.design.globals.width, 3.6);
-  assert.ok(preset.design.carTypes[0].length >= 3);
+  assert.ok(preset.design.carTypes[0].length >= 2);
 });
 test("integer settings from JSON snap to whole sets and density increments", () => {
   const { preset } = validatePreset({

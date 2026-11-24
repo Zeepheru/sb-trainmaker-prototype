@@ -138,11 +138,11 @@ test("instance deselection retains a type and permits independent type selection
   const page = harness(() => SetsTab({ designer: h.get(), onEditType() {} }));
   const typeButton = (id) => {
     const row = all(page.render()).find((n) => n.key === id && n.props?.className?.startsWith("type-row"));
-    return all(row).find((n) => n.props?.["aria-pressed"] !== undefined);
+    return row;
   };
   const cars = structuredClone(h.get().design.cars);
   assert.equal(h.get().instanceId, null);
-  assert.equal(typeButton(second).props["aria-pressed"], true);
+  assert.equal(typeButton(second).props["aria-selected"], true);
   assert.ok(all(page.render()).some((n) => n.props?.children?.startsWith?.("No car instance selected")));
   for (const label of ["Move left", "Move right", "Reverse car", "Delete car"])
     assert.equal(all(page.render()).find((n) => n.props?.label === label).props.disabled, true);
@@ -160,9 +160,38 @@ test("instance deselection retains a type and permits independent type selection
   h.get().deselectInstance();
   assert.equal(h.get().instanceId, null);
   assert.equal(h.get().typeId, second);
-  assert.equal(typeButton(second).props["aria-pressed"], true);
+  assert.equal(typeButton(second).props["aria-selected"], true);
   h.get().updateType({ name: "Independent type" });
   assert.equal(h.get().type.name, "Independent type");
+});
+test("car type table selects whole rows, renames with a separate field, and edits the selected type", () => {
+  const h = designerHarness();
+  h.get().addType();
+  const second = h.get().typeId;
+  let edited;
+  const page = harness(() => SetsTab({ designer: h.get(), onEditType: () => { edited = h.get().typeId; } }));
+  const nodes = () => all(page.render());
+  const row = (id) => nodes().find((n) => n.type === "tr" && n.key === id);
+  const input = () => nodes().find((n) => n.type === Input && n.props.id === "type-name");
+  const configuration = nodes().find((n) => n.props?.className === "configuration");
+  assert.equal(configuration.props.children[0].props.id, "set-types");
+  assert.deepEqual(nodes().filter((n) => n.type === "th").map((n) => n.props.children), ["Name", "Number of cars"]);
+  assert.equal(all(row("type-1")).filter((n) => n.type === "td")[1].props.children, 1);
+  assert.equal(all(row(second)).filter((n) => n.type === "td")[1].props.children, 0);
+  assert.equal(input().props.value, h.get().type.name);
+  input().props.onChange({ target: { value: "Renamed type" } });
+  assert.equal(h.get().type.name, "Renamed type");
+  row("type-1").props.onClick();
+  assert.equal(h.get().typeId, "type-1");
+  assert.equal(input().props.value, "Car type 1");
+  assert.ok(all(row("type-1")).some((n) => n.props?.["aria-label"] === "Default type"));
+  assert.ok(nodes().some((n) => n.props?.disabled && n.props.children === "default type"));
+  row(second).props.onClick();
+  assert.equal(input().props.value, "Renamed type");
+  nodes().find((n) => n.props?.label === "Edit type").props.onClick();
+  assert.equal(edited, second);
+  nodes().find((n) => n.props?.children === "Set as default").props.onClick();
+  assert.equal(h.get().design.defaultTypeId, second);
 });
 test("seating selection, source copy and click-away preserve configurations", () => {
   const h = designerHarness();

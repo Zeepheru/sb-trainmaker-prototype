@@ -1,6 +1,6 @@
 import { BogieParameters, BogiePlacement } from "./bogie-controls.jsx";
 import { SetBogieLayer } from "./bogie-layer.jsx";
-import { ArrowLeftRight, Copy, MoveLeft, MoveRight, Plus, Trash } from "lucide-react";
+import { ArrowLeftRight, Copy, MoveLeft, MoveRight, Pencil, Plus, Trash } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Button,
@@ -361,6 +361,75 @@ export function SetsTab({ designer: d, onEditType }) {
         </div>
       </ConfigPanel>
       <div className='configuration'>
+        <ConfigPanel id='set-types' title='Car types' data-instance-selection>
+          <table className='type-table' aria-label='Car types'>
+            <thead>
+              <tr>
+                <th scope='col'>Name</th>
+                <th scope='col'>Number of cars</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.design.carTypes.map((t) => (
+                <tr
+                  key={t.id}
+                  className={`type-row ${d.typeId === t.id ? "selected" : ""}`}
+                  aria-selected={d.typeId === t.id}
+                  onClick={() => (instance ? d.changeInstance({ typeId: t.id }) : d.selectType(t.id))}
+                >
+                  <td>
+                    <div className='type-name-cell'>
+                      <Button
+                        size='sm'
+                        className='type-name'
+                        variant={d.typeId === t.id ? "default" : "ghost"}
+                        aria-pressed={d.typeId === t.id}
+                        title={t.name || "Unnamed type"}
+                      >
+                        <span className='type-name-text'>{t.name || "Unnamed type"}</span>
+                      </Button>
+                      {t.id === d.design.defaultTypeId && <span className='type-default' aria-label='Default type'>*</span>}
+                    </div>
+                  </td>
+                  <td>{d.design.cars.filter((c) => c.typeId === t.id).length}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className='fields type-actions'>
+            <Label htmlFor='type-name'>Selected type name</Label>
+            <Input id='type-name' value={d.type.name} onChange={(e) => d.updateType({ name: e.target.value })} />
+            <div className='button-row'>
+              <IconButton label='Add type' variant='outline' onClick={() => d.addType()}>
+                <Plus aria-hidden='true' />
+              </IconButton>
+              <IconButton label='Duplicate type' variant='outline' onClick={() => d.addType(true)}>
+                <Copy aria-hidden='true' />
+              </IconButton>
+              <IconButton label='Edit type' variant='outline' onClick={onEditType}>
+                <Pencil aria-hidden='true' />
+              </IconButton>
+              <IconButton
+                label='Delete type'
+                variant='outline'
+                disabled={d.type.id === d.design.defaultTypeId || d.design.cars.some((c) => c.typeId === d.type.id)}
+                onClick={() => {
+                  if (ask("Delete this unused car type?")) d.deleteType();
+                }}
+              >
+                <Trash aria-hidden='true' />
+              </IconButton>
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={d.type.id === d.design.defaultTypeId}
+                onClick={d.setDefaultType}
+              >
+                {d.type.id === d.design.defaultTypeId ? "default type" : "Set as default"}
+              </Button>
+            </div>
+          </div>
+        </ConfigPanel>
         <ConfigPanel id='set-selected' title={instance ? `Car ${index + 1}` : "Selected car"} data-instance-selection>
           {instance ? (
             <>
@@ -381,66 +450,6 @@ export function SetsTab({ designer: d, onEditType }) {
           ) : (
             <p className='help'>No car instance selected. Select a car to assign its type or change its direction.</p>
           )}
-        </ConfigPanel>
-        <ConfigPanel id='set-types' title='Car types' data-instance-selection>
-          <div className='type-list'>
-            {d.design.carTypes.map((t) => (
-              <div key={t.id} className={`type-row ${instance?.typeId === t.id ? "assigned" : ""}`}>
-                <Button
-                  size='sm'
-                  variant={d.typeId === t.id ? "default" : "ghost"}
-                  aria-pressed={d.typeId === t.id}
-                  onClick={() => (instance ? d.changeInstance({ typeId: t.id }) : d.selectType(t.id))}
-                >
-                  {t.name || "Unnamed type"}
-                  {t.id === d.design.defaultTypeId ? " *" : ""}
-                </Button>
-                <span aria-label={`${t.name} instances`}>{d.design.cars.filter((c) => c.typeId === t.id).length}</span>
-                <Button
-                  size='sm'
-                  variant='ghost'
-                  aria-label={`Edit ${t.name}`}
-                  onClick={() => {
-                    d.selectType(t.id);
-                    onEditType();
-                  }}
-                >
-                  ✎
-                </Button>
-              </div>
-            ))}
-          </div>
-          <div className='fields type-actions'>
-            <Label htmlFor='type-name'>Selected type name</Label>
-            <Input id='type-name' value={d.type.name} onChange={(e) => d.updateType({ name: e.target.value })} />
-            <div className='button-row'>
-              <IconButton label='Add type' variant='outline' onClick={() => d.addType()}>
-                <Plus aria-hidden='true' />
-              </IconButton>
-              <IconButton label='Duplicate type' variant='outline' onClick={() => d.addType(true)}>
-                <Copy aria-hidden='true' />
-              </IconButton>
-              <IconButton
-                label='Delete type'
-                variant='outline'
-                disabled={d.type.id === d.design.defaultTypeId || d.design.cars.some((c) => c.typeId === d.type.id)}
-                onClick={() => {
-                  if (ask("Delete this unused car type?")) d.deleteType();
-                }}
-              >
-                <Trash aria-hidden='true' />
-              </IconButton>
-              {/* Revisit this action after default types get a new list representation. */}
-              <Button
-                size='sm'
-                variant='outline'
-                disabled={d.type.id === d.design.defaultTypeId}
-                onClick={d.setDefaultType}
-              >
-                Use as default type
-              </Button>
-            </div>
-          </div>
         </ConfigPanel>
         <ConfigPanel id='set-wheel-parameters' title='Wheels & Bogies'>
           <BogieParameters designer={d} />
