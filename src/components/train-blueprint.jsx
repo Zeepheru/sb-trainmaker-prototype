@@ -3,6 +3,7 @@ import { GEOMETRY as A, DESIGN_PARAMETERS as P, wheelGeometry } from "../design-
 import { subtractRectangles } from "../model.ts";
 
 const levelY = (level, width, hasUpper) => (hasUpper && level !== "upper" ? width + 0.9 : 0);
+const FRONT_RAIL = { headWidth: 0.105, headHeight: 0.11, webWidth: 0.027, baseWidth: 0.225, baseHeight: 0.06, height: 0.3 };
 const FRONT_VIEW_SCALE = 55; // CSS pixels per metre, including on smaller screens.
 export function FrontView({ globals: g, layouts, diameter = 650, aisleError = false }) {
   // Set order, rather than editor selection, determines the solid body outline.
@@ -63,13 +64,13 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
       })}
       {!g.uniformLowFloor && <line
         data-wheel-axle
-        x1={left - wheel.flangeWidth - wheel.treadWidth / 2}
-        x2={right + wheel.flangeWidth + wheel.treadWidth / 2}
+        x1={left - wheel.treadWidth / 2}
+        x2={right + wheel.treadWidth / 2}
         y1={axleY}
         y2={axleY}
         strokeWidth='.07'
       />}
-      {[left - wheel.flangeWidth - wheel.treadWidth, right + wheel.flangeWidth].map((x, i) => (
+      {[left - wheel.treadWidth, right].map((x, i) => (
         <g key={i}>
           <rect
             data-wheel-core
@@ -79,18 +80,35 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
             height={2 * wheel.radius}
             fill='var(--diagram-occupied)'
           />
-          <rect
+          <polygon
             data-wheel-flange
-            x={i === 0 ? left - wheel.flangeWidth : right}
-            y={h - 2 * wheel.radius - wheel.flangeDepth}
-            width={wheel.flangeWidth}
-            height={2 * (wheel.radius + wheel.flangeDepth)}
+            points={[
+              [i === 0 ? left : right, h - 2 * wheel.radius],
+              [i === 0 ? left + wheel.flangeWidth : right - wheel.flangeWidth, h - 2 * wheel.radius - wheel.flangeDepth],
+              [i === 0 ? left + wheel.flangeWidth : right - wheel.flangeWidth, h + wheel.flangeDepth],
+              [i === 0 ? left : right, h],
+            ].map(point => point.join(",")).join(" ")}
             fill='var(--diagram-occupied)'
           />
+          {/* Gauge is measured between the inner head faces; the head tops stay at rail zero. */}
+          <g data-rail transform={`translate(${i === 0 ? left - FRONT_RAIL.headWidth / 2 : right + FRONT_RAIL.headWidth / 2} ${h})`}>
+            <path
+              data-rail-profile
+              fill='var(--diagram-occupied)'
+              d={`M${-FRONT_RAIL.headWidth / 2} 0
+                H${FRONT_RAIL.headWidth / 2} V${FRONT_RAIL.headHeight}
+                H${FRONT_RAIL.webWidth / 2} V${FRONT_RAIL.height - FRONT_RAIL.baseHeight}
+                L${FRONT_RAIL.baseWidth / 2} ${FRONT_RAIL.height}
+                H${-FRONT_RAIL.baseWidth / 2}
+                L${-FRONT_RAIL.webWidth / 2} ${FRONT_RAIL.height - FRONT_RAIL.baseHeight}
+                V${FRONT_RAIL.headHeight}
+                H${-FRONT_RAIL.headWidth / 2} Z`}
+            />
+          </g>
           <line
             data-rail-top
-            x1={i === 0 ? x - 0.05 : x}
-            x2={x + wheel.treadWidth + (i === 0 ? 0 : 0.05)}
+            x1={i === 0 ? left - FRONT_RAIL.headWidth : right}
+            x2={i === 0 ? left : right + FRONT_RAIL.headWidth}
             y1={h}
             y2={h}
           />

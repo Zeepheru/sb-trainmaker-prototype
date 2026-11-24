@@ -4,9 +4,9 @@ import type { Parameter } from "./types.ts";
 
 export const GEOMETRY = {
   wall: ASSUMPTIONS.wall,
-  externalFloor: 0.15, // Structure beneath the lowest interior floor.
-  internalFloor: 0.15, // Structure between passenger decks.
-  roof: 0.15,
+  externalFloor: 0.1, // Structure beneath the lowest interior floor.
+  internalFloor: 0.1, // Structure between passenger decks.
+  roof: 0.08,
   minMidFloor: 0.7,
   minLowerFloor: 0.2,
   minCabin: 1.8,
@@ -20,9 +20,9 @@ export const GEOMETRY = {
 export function wheelGeometry(diameter = 650) {
   return {
     radius: diameter / 2000,
-    treadWidth: 0.19,
-    flangeWidth: 0.06,
-    flangeDepth: 0.08,
+    treadWidth: 0.13,
+    flangeWidth: 0.05,
+    flangeDepth: 0.05,
   };
 }
 
@@ -130,9 +130,19 @@ export function newDesign(): Design {
   return {
     notes: "",
     bogies: {
-      diameter: 650, axles: 2, wheelbase: 2, mode: "standard", alignment: "offset",
-      offset: 2.5, centerDistance: 14.7, frontOffset: 2.5, rearOffset: 2.5,
-      rearOverride: false, rearInitialized: false, count: 2, articulatedAxles: 2,
+      diameter: 650,
+      axles: 2,
+      wheelbase: 2,
+      mode: "standard",
+      alignment: "offset",
+      offset: 2.5,
+      centerDistance: 14.7,
+      frontOffset: 2.5,
+      rearOffset: 2.5,
+      rearOverride: false,
+      rearInitialized: false,
+      count: 2,
+      articulatedAxles: 2,
     },
     globals: { ...DEFAULT_GLOBALS },
     carTypes: [newCarType()],

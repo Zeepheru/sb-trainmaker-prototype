@@ -126,7 +126,7 @@ test('low floor toggle caps diameter and returns to a uniform deck above the whe
   d=editGlobal(d,'lowerFloorHeight',1);
   assert.equal(d.globals.lowerFloorHeight,1);
   d=editGlobal(d,'uniformLowFloor',false);
-  assert.ok(d.globals.midFloorHeight-0.15>=1.1*d.bogies.diameter/1000-1e-7);
+  assert.ok(d.globals.midFloorHeight-0.1>=1.1*d.bogies.diameter/1000-1e-7);
   assert.ok(d.carTypes.every(t=>t.mode==='uniform'));
 });
 test('type overlays union actual occurrences, mirror local coordinates and exclude unused types',()=>{

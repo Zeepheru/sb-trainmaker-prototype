@@ -26,6 +26,12 @@ import { calculateCar, initialDesign, normalizeDesign, doorSectionBounds } from 
 const internals = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
 const all = (n) =>
   !n || typeof n !== "object" ? [] : Array.isArray(n) ? n.flatMap(all) : [n, ...all(n.props?.children)];
+function polygonBounds(node) {
+  const points = node.props.points.split(" ").map(point => point.split(",").map(Number));
+  const xs = points.map(([x]) => x), ys = points.map(([, y]) => y);
+  return { x: Math.min(...xs), y: Math.min(...ys),
+    width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+}
 function harness(component) {
   const states = [],
     deps = [],
@@ -822,10 +828,13 @@ test("sidebar wheel cores use the configured diameter; car interiors show no ill
       const flanges = front.filter((n) => n.props?.["data-wheel-flange"]);
       assert.equal(flanges.length, 2);
       for (const flange of flanges) {
-        assert.ok(flange.props.y < design.globals.maxHeight - 2 * radius);
-        assert.ok(flange.props.y + flange.props.height > design.globals.maxHeight);
+        const bounds = polygonBounds(flange);
+        assert.equal(flange.type, "polygon");
+        assert.ok(bounds.y < design.globals.maxHeight - 2 * radius);
+        assert.ok(bounds.y + bounds.height > design.globals.maxHeight);
       }
-      close(flanges[1].props.x - flanges[0].props.x - flanges[0].props.width, design.globals.gauge / 1000);
+      const [leftFlange, rightFlange] = flanges.map(polygonBounds);
+      close(rightFlange.x + rightFlange.width - leftFlange.x, design.globals.gauge / 1000);
       assert.equal(
         side.some((n) => n.props?.["data-wheel-flange"]),
         false,
@@ -1217,4 +1226,37 @@ test("initializing, resetting and loading keep a type selected without selecting
   h.get().applyPreset({ version: 2, name: "Loaded", design });
   assert.equal(h.get().instanceId, null);
   assert.equal(h.get().typeId, design.carTypes[0].id);
+});
+
+test("front rail sections preserve rail height, gauge and wheel contact across widths and gauges", () => {
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
+  for (const width of [2.2, 3.6]) for (const gauge of [600, 1067, 1435, 1800]) {
+    const design = initialDesign();
+    Object.assign(design.globals, { width, gauge });
+    const layout = calculateCar(design.globals, design.carTypes[0]);
+    for (const diameter of [300, 1100]) {
+      const tree = all(FrontView({ globals: design.globals, layouts: [layout], diameter }));
+      const rails = tree.filter(n => n.props?.["data-rail-top"]);
+      const cores = tree.filter(n => n.props?.["data-wheel-core"]);
+      const flanges = tree.filter(n => n.props?.["data-wheel-flange"]);
+      assert.equal(tree.filter(n => n.props?.["data-rail-profile"]).length, 2);
+      close(rails[1].props.x1 - rails[0].props.x2, gauge / 1000);
+      close((rails[0].props.x2 + rails[1].props.x1) / 2, width / 2);
+      for (let i = 0; i < 2; i++) {
+        const rail = rails[i].props, core = cores[i].props, flange = polygonBounds(flanges[i]);
+        close(rail.y1, design.globals.maxHeight);
+        close(core.y + core.height, rail.y1);
+        assert.ok(core.x <= rail.x1 + 1e-8 && core.x + core.width >= rail.x2 - 1e-8);
+        if (i === 0) close(flange.x, rail.x2);
+        else close(flange.x + flange.width, rail.x1);
+        const points = flanges[i].props.points.split(" ").map(point => point.split(",").map(Number));
+        close(points[0][0], points[3][0]);
+        close(points[1][0], points[2][0]);
+        close(points[0][1], core.y);
+        close(points[3][1], core.y + core.height);
+        assert.ok(points[1][1] < points[0][1]);
+        assert.ok(points[2][1] > points[3][1]);
+      }
+    }
+  }
 });
