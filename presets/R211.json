@@ -1,0 +1,163 @@
+{
+  "version": 2,
+  "name": "R211",
+  "invalid": false,
+  "design": {
+    "notes": "",
+    "globals": {
+      "width": 3,
+      "interCarGap": 0.4,
+      "maxHeight": 3.7,
+      "midFloorHeight": 1.15,
+      "lowerFloorHeight": null,
+      "cabinHeight": 2.3,
+      "gauge": 1435,
+      "doorWidth": 1.5,
+      "aisleWidth": 0.6,
+      "gangwayWidth": 1,
+      "seatWidth": 0.56,
+      "seatPitch": 0.8,
+      "standingDensity": 6,
+      "minSets": 1,
+      "maxSets": 10,
+      "maxSpeed": 90,
+      "a0": 1.12,
+      "a1": 1.12,
+      "v1": 31,
+      "v2": 61,
+      "exponent": 2,
+      "deceleration": 1.34,
+      "carCost": 2700000,
+      "trainHourlyCost": 250,
+      "carHourlyCost": 25,
+      "uniformLowFloor": false,
+      "standingAllowed": true,
+      "showStanding": true,
+      "drivingGangway": false,
+      "nonDrivingGangway": false
+    },
+    "carTypes": [
+      {
+        "cabinHeights": {
+          "lower": {
+            "enabled": false,
+            "value": null
+          },
+          "upper": {
+            "enabled": false,
+            "value": null
+          }
+        },
+        "id": "type-1",
+        "name": "R211",
+        "length": 18.4,
+        "symmetric": true,
+        "mode": "uniform",
+        "heightMode": "maximum",
+        "externalHeight": 3.7,
+        "offsets": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ends": [
+          {
+            "length": 0.2,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          },
+          {
+            "length": 0.2,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          }
+        ],
+        "doors": {
+          "mid-0": {
+            "count": 4,
+            "front": 1.5,
+            "rear": 1.5
+          }
+        },
+        "sections": {
+          "mid-0:0:0": {
+            "type": "occupied",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.3
+          },
+          "mid-0:0:1": {
+            "type": "occupied",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.3
+          },
+          "mid-0:1:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:1:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:2:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:2:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:3:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:3:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:4:0": {
+            "type": "occupied",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.3
+          },
+          "mid-0:4:1": {
+            "type": "occupied",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.3
+          }
+        }
+      }
+    ],
+    "cars": [
+      {
+        "id": "car-1",
+        "typeId": "type-1",
+        "reversed": false
+      }
+    ],
+    "defaultTypeId": "type-1",
+    "bogies": {
+      "diameter": 860,
+      "axles": 2,
+      "wheelbase": 2.1,
+      "mode": "standard",
+      "alignment": "offset",
+      "offset": 2.2,
+      "centerDistance": 14.7,
+      "frontOffset": 2.5,
+      "rearOffset": 2.5,
+      "rearOverride": false,
+      "rearInitialized": false,
+      "count": 2,
+      "articulatedAxles": 2
+    }
+  }
+}

@@ -1,0 +1,226 @@
+{
+  "version": 2,
+  "name": "Glasgow Subway",
+  "invalid": false,
+  "design": {
+    "notes": "",
+    "globals": {
+      "width": 2.3,
+      "interCarGap": 0.4,
+      "maxHeight": 2.7,
+      "midFloorHeight": 0.7,
+      "lowerFloorHeight": null,
+      "cabinHeight": 1.8,
+      "gauge": 1220,
+      "doorWidth": 1.2,
+      "aisleWidth": 0.6,
+      "gangwayWidth": 0.8,
+      "seatWidth": 0.45,
+      "seatPitch": 0.8,
+      "standingDensity": 6,
+      "minSets": 1,
+      "maxSets": 2,
+      "maxSpeed": 58,
+      "a0": 1.3,
+      "a1": 1.3,
+      "v1": 23,
+      "v2": 30,
+      "exponent": 2,
+      "deceleration": 1.3,
+      "carCost": 2700000,
+      "trainHourlyCost": 250,
+      "carHourlyCost": 25,
+      "uniformLowFloor": false,
+      "standingAllowed": true,
+      "showStanding": true,
+      "drivingGangway": false,
+      "nonDrivingGangway": true
+    },
+    "carTypes": [
+      {
+        "cabinHeights": {
+          "lower": {
+            "enabled": false,
+            "value": null
+          },
+          "upper": {
+            "enabled": false,
+            "value": null
+          }
+        },
+        "id": "type-1",
+        "name": "Mid",
+        "length": 7.6,
+        "symmetric": false,
+        "mode": "uniform",
+        "heightMode": "minimum",
+        "externalHeight": 2.58,
+        "offsets": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ends": [
+          {
+            "length": 0,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          },
+          {
+            "length": 0,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          }
+        ],
+        "doors": {
+          "mid-0": {
+            "count": 1,
+            "front": 4.35,
+            "rear": 1.65
+          }
+        },
+        "sections": {
+          "mid-0:0:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:0:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:1:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:1:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          }
+        }
+      },
+      {
+        "cabinHeights": {
+          "lower": {
+            "enabled": false,
+            "value": null
+          },
+          "upper": {
+            "enabled": false,
+            "value": null
+          }
+        },
+        "id": "type-2",
+        "name": "End",
+        "length": 11.6,
+        "symmetric": false,
+        "mode": "uniform",
+        "heightMode": "minimum",
+        "externalHeight": 2.58,
+        "offsets": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ends": [
+          {
+            "length": 0.2,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": true
+          },
+          {
+            "length": 0,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          }
+        ],
+        "doors": {
+          "mid-0": {
+            "count": 2,
+            "front": 2.25,
+            "rear": 1.25
+          }
+        },
+        "sections": {
+          "mid-0:0:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:0:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:1:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:1:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:2:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:2:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          }
+        }
+      }
+    ],
+    "cars": [
+      {
+        "id": "car-1",
+        "typeId": "type-2",
+        "reversed": false
+      },
+      {
+        "id": "car-2",
+        "typeId": "type-1",
+        "reversed": false
+      },
+      {
+        "id": "car-3",
+        "typeId": "type-1",
+        "reversed": true
+      },
+      {
+        "id": "car-4",
+        "typeId": "type-2",
+        "reversed": true
+      }
+    ],
+    "defaultTypeId": "type-1",
+    "bogies": {
+      "diameter": 540,
+      "axles": 2,
+      "wheelbase": 1.65,
+      "mode": "equal",
+      "alignment": "offset",
+      "offset": 2.5,
+      "centerDistance": 14.7,
+      "frontOffset": 2.9,
+      "rearOffset": 2.5,
+      "rearOverride": false,
+      "rearInitialized": false,
+      "count": 6,
+      "articulatedAxles": 1
+    }
+  }
+}

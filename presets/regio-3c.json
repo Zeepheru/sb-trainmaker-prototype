@@ -1,0 +1,245 @@
+{
+  "version": 2,
+  "name": "Regional 3-car",
+  "invalid": false,
+  "design": {
+    "notes": "",
+    "globals": {
+      "width": 2.8,
+      "interCarGap": 0.4,
+      "maxHeight": 4.5,
+      "midFloorHeight": 1,
+      "lowerFloorHeight": 0.4,
+      "cabinHeight": 2.1,
+      "gauge": 1435,
+      "doorWidth": 1.2,
+      "aisleWidth": 0.6,
+      "gangwayWidth": 1.5,
+      "seatWidth": 0.45,
+      "seatPitch": 0.8,
+      "standingDensity": 3,
+      "minSets": 2,
+      "maxSets": 4,
+      "maxSpeed": 120,
+      "a0": 1,
+      "a1": 1,
+      "v1": 30,
+      "v2": 75,
+      "exponent": 2,
+      "deceleration": 0.9,
+      "carCost": 1500000,
+      "trainHourlyCost": 300,
+      "carHourlyCost": 15,
+      "uniformLowFloor": false,
+      "standingAllowed": true,
+      "showStanding": true,
+      "drivingGangway": false,
+      "nonDrivingGangway": true
+    },
+    "carTypes": [
+      {
+        "cabinHeights": {
+          "lower": {
+            "enabled": false,
+            "value": null
+          },
+          "upper": {
+            "enabled": false,
+            "value": null
+          }
+        },
+        "id": "type-1",
+        "name": "Mid",
+        "length": 8,
+        "symmetric": true,
+        "mode": "uniform",
+        "heightMode": "minimum",
+        "externalHeight": 3.18,
+        "offsets": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ends": [
+          {
+            "length": 0,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          },
+          {
+            "length": 0,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          }
+        ],
+        "doors": {
+          "mid-0": {
+            "count": 0,
+            "front": 3.8,
+            "rear": 3.8
+          }
+        },
+        "sections": {
+          "mid-0:0:0": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:0:1": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          }
+        }
+      },
+      {
+        "cabinHeights": {
+          "lower": {
+            "enabled": false,
+            "value": null
+          },
+          "upper": {
+            "enabled": false,
+            "value": null
+          }
+        },
+        "id": "type-2",
+        "name": "End",
+        "length": 13.4,
+        "symmetric": false,
+        "mode": "low",
+        "heightMode": "minimum",
+        "externalHeight": 3.18,
+        "offsets": [
+          3.45,
+          1.4,
+          2,
+          2
+        ],
+        "ends": [
+          {
+            "length": 1.5,
+            "kind": "cab",
+            "aisle": false,
+            "driving": true
+          },
+          {
+            "length": 0,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          }
+        ],
+        "doors": {
+          "mid-0": {
+            "count": 0,
+            "front": 2,
+            "rear": 0
+          },
+          "lower-0": {
+            "count": 2,
+            "front": 0.9,
+            "rear": 0.9
+          },
+          "mid-1": {
+            "count": 0,
+            "front": 1.3,
+            "rear": 0.1
+          }
+        },
+        "sections": {
+          "mid-0:0:0": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "left"
+          },
+          "mid-0:0:1": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "left"
+          },
+          "lower-0:0:0": {
+            "type": "box",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "lower-0:0:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "lower-0:1:0": {
+            "type": "box",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "lower-0:1:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "lower-0:2:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "lower-0:2:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-1:0:0": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "left"
+          },
+          "mid-1:0:1": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "left"
+          }
+        }
+      }
+    ],
+    "cars": [
+      {
+        "id": "car-2",
+        "typeId": "type-2",
+        "reversed": false
+      },
+      {
+        "id": "car-1",
+        "typeId": "type-1",
+        "reversed": false
+      },
+      {
+        "id": "car-3",
+        "typeId": "type-2",
+        "reversed": true
+      }
+    ],
+    "defaultTypeId": "type-1",
+    "bogies": {
+      "diameter": 760,
+      "axles": 2,
+      "wheelbase": 1.6,
+      "mode": "jacobs",
+      "alignment": "offset",
+      "offset": 2.5,
+      "centerDistance": 14.7,
+      "frontOffset": 1.9,
+      "rearOffset": 2.5,
+      "rearOverride": false,
+      "rearInitialized": false,
+      "count": 2,
+      "articulatedAxles": 2
+    }
+  }
+}
