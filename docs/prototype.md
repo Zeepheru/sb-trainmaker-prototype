@@ -44,7 +44,7 @@ The Cars navigator highlights every occurrence of the selected type. Its control
 
 Editor metadata is in `src/design-config.ts`. Every numeric parameter has a label, unit, bounds, step, default and optional coarse increment. The reusable seat solver retains its assumptions in `src/config.ts`.
 
-All floor, cabin, and external height fields use 0.01 m increments and 0.1 m Shift increments. Rail gauge is configured and stored in millimetres (600–1800 mm, step 1 mm, Shift step 100 mm); drawing and clearance calculations convert it to metres.
+All floor, cabin, and external height fields use 0.01 m increments and 0.1 m Shift increments. Rail gauge is configured and stored in millimetres (600–1800 mm, step 1 mm, Shift step 100 mm); drawing and clearance calculations convert it to metres. The rail-gauge field combines a typed value with a preset dropdown in one control, matching the width of ordinary number controls. Common gauges are available in the dropdown; Custom focuses the editable value, retaining normal validation and Shift keyboard increments.
 
 Key defaults:
 

@@ -10,7 +10,7 @@ import {
   TooltipTrigger,
 } from "../../prototype-ui/src/index.js";
 import { PARAMETERS, SEATING_TYPES } from "../config.ts";
-import { DECK_MODES, DECK_MODE_DESCRIPTIONS, DESIGN_PARAMETERS as P, GEOMETRY } from "../design-config.ts";
+import { DECK_MODES, DECK_MODE_DESCRIPTIONS, DESIGN_PARAMETERS as P, GEOMETRY, RAIL_GAUGES } from "../design-config.ts";
 import { fmt } from "../format.js";
 import {
   cabinHeight,
@@ -24,6 +24,7 @@ import {
 import { BogieParameters, BogiePlacement } from "./bogie-controls.jsx";
 import { SetBogieLayer } from "./bogie-layer.jsx";
 import { CycleSelect, Field, Hint, IconButton, OverrideField, Panel, Toggle } from "./controls.jsx";
+import { PresetNumberInput } from "./preset-number-input.jsx";
 import { DropdownSelect } from "./dropdown.jsx";
 import { FrontView, TrainBlueprint } from "./train-blueprint.jsx";
 
@@ -54,6 +55,11 @@ export function GlobalField({ designer: d, name, ...props }) {
       parameter={P[name]}
       value={d.design.globals[name]}
       onChange={(v) => d.updateGlobal(name, v)}
+      control={name === "gauge" ? (
+        <PresetNumberInput id={props.id ?? "gauge-number"} parameter={P.gauge}
+          choices={RAIL_GAUGES} value={d.design.globals.gauge}
+          onChange={value => d.updateGlobal("gauge", value)} />
+      ) : undefined}
       {...props}
       {...(limit && {
         max: Math.min(props.max ?? P[name].max, limit.max),

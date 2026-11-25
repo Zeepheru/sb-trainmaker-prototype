@@ -114,11 +114,12 @@ function snapNumber(value, min, max, step, stepBase = min) {
 // regular step. Avoid exposing binary floating-point tails in applied values.
 const numberText = (value) => String(Number(value.toFixed(6)));
 
-function NumberEntry({
+export function NumberEntry({
   id,
   label,
   descriptionId,
   hideArrows,
+  showArrows = true,
   value,
   min,
   max,
@@ -160,7 +161,7 @@ function NumberEntry({
   }
   return (
     <div className={`number-control${hideArrows ? ' hide-number-arrows' : ''}`}>
-      <Button
+      {showArrows && <Button
         type='button'
         variant='ghost'
         size='sm'
@@ -172,7 +173,7 @@ function NumberEntry({
         onClick={(event) => adjust(-1, event?.shiftKey)}
       >
         −
-      </Button>
+      </Button>}
       <Input
         id={id}
         type='text'
@@ -208,7 +209,7 @@ function NumberEntry({
           }
         }}
       />
-      <Button
+      {showArrows && <Button
         type='button'
         variant='ghost'
         size='sm'
@@ -220,7 +221,7 @@ function NumberEntry({
         onClick={(event) => adjust(1, event?.shiftKey)}
       >
         +
-      </Button>
+      </Button>}
     </div>
   );
 }
@@ -238,6 +239,7 @@ export function Field({
   hideArrows = false,
   compact = true,
   parameter,
+  control,
   label,
   id,
 }) {
@@ -267,7 +269,7 @@ export function Field({
             </div>
           )}
         </div>
-        <NumberEntry
+        {control ?? <NumberEntry
           id={inputId}
           hideArrows={hideArrows}
           label={p.label}
@@ -281,7 +283,7 @@ export function Field({
           unit={p.unit}
           disabled={disabled || upper <= lower}
           onChange={onChange}
-        />
+        />}
       </div>
       {!compact && (
         <Slider

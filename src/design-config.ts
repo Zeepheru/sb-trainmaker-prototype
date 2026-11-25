@@ -69,6 +69,8 @@ export const DESIGN_PARAMETERS = {
   endLength: number("End occupied length", 0, 20, 0.05, 0),
   externalHeight: number("Car external height", 2.5, 8, 0.01, 3.5, "m", 0.1),
 };
+export const RAIL_GAUGES = [914, 1000, 1067, 1435, 1520, 1600, 1668, 1676];
+
 export const DECK_MODES: Record<DeckMode, string> = {
   uniform: "Uniform deck",
   low: "Partial low floor",
