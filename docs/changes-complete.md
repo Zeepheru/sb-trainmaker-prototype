@@ -156,6 +156,35 @@ Other changes:
 
 - Rename the existing "Low floor" deck configuration to "Partial low floor".
 
+### Redesigned Table UI for Car types [DONE]
+
+A new table component will have to be designed. This shall supersede the current list of car types in the `Car types` panel. A deviation from using the bundled UI elements may be necessary, but keep styling as close as possible.
+
+- Number of cars should be a labelled column.
+- Renaming should be done by double-clicking the car's name in the list.
+- Overly long names should be truncated with an ellipsis. The "default" asterisk should always show.
+- The edit type button should be moved into the lower bar, along with the other lifecycle interaction buttons.
+- Change "Use as default type" to "Set as default"; change the greyed-out text when a selected car is a default to "default type".
+
+Also move the panel to be the first in the list of configuration panels for this tab.
+
+### Automatic cab creation [DONE]
+
+Changes to cabs:
+
+- Turning on cab should automatically turn on driving end
+  - But not the other way around. A driving end can exist without a cab.
+- Cabs should have a minimum footprint of 0.8 m (width) by 1 m (length).
+  - Whenever a cab is enabled, the car end section is set to this size if it is currently smaller. Also if there is no driving-end gangway, the aisle is automatically disabled.
+  - When available interior width < required interior width at end section (min aisle width + 2x min cab width), this is an error, to be flagged in the error tab, and highlighted visually on the top-down view using a red rectangle (borders and fill) over the end section.
+- Cabs should be denoted with an additional `lucide-square-user` icon. Where cabs are split, put an icon on both sections.
+
+And generally some other changes to the `Car Ends` panel:
+
+- Add a tooltip for the panel header that succinctly describes:
+  - Occupied ends: purely visual
+  - Cabs & Driving ends: Driving ends are not mandatory for any design. Cars with driving ends only have directions enforced at the ends of sets in the set composition. Cabs always come with a driving end. Also mention the minimum footprint of a cab.
+
 #### Specific remaining points
 
 4

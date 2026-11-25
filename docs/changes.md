@@ -2,21 +2,15 @@
 
 ## Major Changes
 
-### Redesigned Table UI for Car types [DONE]
-
-A new table component will have to be designed. This shall supersede the current list of car types in the `Car types` panel. A deviation from using the bundled UI elements may be necessary, but keep styling as close as possible.
-
-- Number of cars should be a labelled column.
-- Renaming should be done by double-clicking the car's name in the list.
-- Overly long names should be truncated with an ellipsis. The "default" asterisk should always show.
-- The edit type button should be moved into the lower bar, along with the other lifecycle interaction buttons.
-- Change "Use as default type" to "Set as default"; change the greyed-out text when a selected car is a default to "default type".
-
-Also move the panel to be the first in the list of configuration panels for this tab.
-
 ### "Presets or Custom Value" UI
 
 may have to be used for gauges, in future power supply config as well
+
+### Revision of Low Floor handling
+
+(Make uniform low-floor a subset of low-floor again lol)
+
+This would require changing quite a few things though
 
 ## Bugs
 
@@ -28,7 +22,7 @@ may have to be used for gauges, in future power supply config as well
 
 Discussion:
 
-- if the `Physical` tab were to be renamed, what are some appropriate alternatives? Geometry or Dimensions
+- if the `Physical` tab were to be renamed, what are some appropriate alternatives? Geometry or Dimensions. Currently renamed to General.
 
 ## Other Notes
 
