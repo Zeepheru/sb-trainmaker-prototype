@@ -63,13 +63,13 @@
         ],
         "ends": [
           {
-            "length": 0.2,
+            "length": 0.35,
             "kind": "occupied",
             "aisle": true,
             "driving": false
           },
           {
-            "length": 0.2,
+            "length": 0.35,
             "kind": "occupied",
             "aisle": true,
             "driving": false
@@ -84,12 +84,12 @@
         },
         "sections": {
           "mid-0:0:0": {
-            "type": "occupied",
+            "type": "empty",
             "seatsPerRow": 2,
             "occupiedWidth": 0.3
           },
           "mid-0:0:1": {
-            "type": "occupied",
+            "type": "empty",
             "seatsPerRow": 2,
             "occupiedWidth": 0.3
           },
@@ -124,12 +124,12 @@
             "occupiedWidth": 0.8
           },
           "mid-0:4:0": {
-            "type": "occupied",
+            "type": "empty",
             "seatsPerRow": 2,
             "occupiedWidth": 0.3
           },
           "mid-0:4:1": {
-            "type": "occupied",
+            "type": "empty",
             "seatsPerRow": 2,
             "occupiedWidth": 0.3
           }
