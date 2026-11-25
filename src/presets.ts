@@ -117,8 +117,8 @@ function carType(value: unknown, index: number): CarType {
   return t;
 }
 export function validatePreset(value: unknown): { preset: DesignPreset; adjusted: boolean } {
-  const raw = object(value, "Preset");
-  if (raw.version !== PRESET_VERSION) throw Error("Unsupported preset version. Expected version 2.");
+  const raw = object(value, "Train");
+  if (raw.version !== PRESET_VERSION) throw Error("Unsupported train file version. Expected version 2.");
   const input = object(raw.design, "design"),
     defaultDesign = newDesign();
   const globalRaw = input.globals === undefined ? {} : object(input.globals, "globals");

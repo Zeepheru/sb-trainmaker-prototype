@@ -20,25 +20,25 @@ export function PresetsPanel({
   return (
     <Card className='presets-panel'>
       <div className='preset-toolbar'>
-        <Label htmlFor='preset-name'>Presets</Label>
+        <Label htmlFor='train-name'>Trains</Label>
         <Input
-          id='preset-name'
+          id='train-name'
           className='preset-name'
           value={presetName}
-          placeholder='Preset name'
-          aria-label='Preset name'
+          placeholder='Train name'
+          aria-label='Train name'
           onChange={(e) => setPresetName(e.target.value)}
         />
         <Button size='sm' variant='outline' disabled={busy} onClick={savePreset}>
-          Save preset
+          Save train
         </Button>
         <DropdownSelect
-          id='saved-presets'
+          id='saved-trains'
           className='preset-dropdown'
-          label='Saved presets'
+          label='Saved trains'
           value={chosenPreset}
           options={presets.map((p) => ({ value: p.name, label: p.name }))}
-          placeholder='Choose saved preset'
+          placeholder='Choose saved train'
           disabled={busy}
           onValueChange={loadPreset}
         />
@@ -46,19 +46,19 @@ export function PresetsPanel({
           {loadingDefaults ? "Loading defaults…" : "Load default presets"}
         </Button>
         <input
-          id='preset-file'
+          id='train-file'
           type='file'
           accept='.json,application/json'
           hidden={true}
           disabled={busy}
           onChange={importPreset}
-          aria-label='Import preset JSON file'
+          aria-label='Import train JSON file'
         />
         <Button
           size='sm'
           variant='outline'
           disabled={busy}
-          onClick={() => document.getElementById("preset-file").click()}
+          onClick={() => document.getElementById("train-file").click()}
         >
           {importing ? "Loading…" : "Import JSON"}
         </Button>

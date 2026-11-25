@@ -21,7 +21,7 @@ const errorMessage = (error: unknown): string => (error instanceof Error ? error
 
 export function usePresets({ design, onLoad }: PresetSource) {
   const [presets, setPresets] = useState(readPresetLibrary);
-  const [presetName, setPresetName] = useState("My preset");
+  const [presetName, setPresetName] = useState("My train");
   const [chosenPreset, setChosenPreset] = useState("");
   const [presetStatus, setPresetStatus] = useState("");
   const [presetError, setPresetError] = useState(false);
@@ -33,7 +33,7 @@ export function usePresets({ design, onLoad }: PresetSource) {
   function confirmReplace() {
     const { design, presetName, savedSnapshot } = current.current;
     return savedSnapshot === snapshot(design, presetName) ||
-      window.confirm("The current design has unsaved changes. Discard them and load another preset?");
+      window.confirm("The current design has unsaved changes. Discard them and load another train?");
   }
   function currentPreset(): Preset {
     return validatePreset({
@@ -80,7 +80,7 @@ export function usePresets({ design, onLoad }: PresetSource) {
         setChosenPreset("");
       }
     } catch (error) {
-      presetFeedback(`Could not load preset: ${errorMessage(error)}`, true);
+      presetFeedback(`Could not load train: ${errorMessage(error)}`, true);
     } finally {
       input.value = "";
       setImporting(false);
@@ -93,7 +93,7 @@ export function usePresets({ design, onLoad }: PresetSource) {
       applyPreset(result);
       setChosenPreset(name);
     } catch (error) {
-      presetFeedback(`Could not load preset: ${errorMessage(error)}`, true);
+      presetFeedback(`Could not load train: ${errorMessage(error)}`, true);
     }
   }
   async function loadDefaults() {
@@ -114,7 +114,7 @@ export function usePresets({ design, onLoad }: PresetSource) {
       const items = [...existing, ...additions];
       setPresets(items);
       const persisted = writePresetLibrary(items);
-      presetFeedback(`Added ${additions.length} default preset${additions.length === 1 ? "" : "s"}. Existing presets were kept.${persisted ? "" : " Browser storage is unavailable; presets are available for this session."}`);
+      presetFeedback(`Added ${additions.length} default preset${additions.length === 1 ? "" : "s"}. Existing trains were kept.${persisted ? "" : " Browser storage is unavailable; trains are available for this session."}`);
     } catch (error) {
       presetFeedback(`Could not load default presets: ${errorMessage(error)}`, true);
     } finally {
@@ -126,9 +126,9 @@ export function usePresets({ design, onLoad }: PresetSource) {
       const preset = currentPreset();
       downloadPreset(preset);
       setSavedSnapshot(snapshot(design, preset.name));
-      presetFeedback("Preset JSON exported.");
+      presetFeedback("Train JSON exported.");
     } catch (error) {
-      presetFeedback(`Could not export preset: ${errorMessage(error)}`, true);
+      presetFeedback(`Could not export train: ${errorMessage(error)}`, true);
     }
   }
   return {
@@ -153,7 +153,7 @@ export function usePresets({ design, onLoad }: PresetSource) {
       if (chosenPreset === name) setChosenPreset("");
       presetFeedback(
         writePresetLibrary(items)
-          ? "Saved design deleted."
+          ? "Saved train deleted."
           : "Deleted for this session; browser storage is unavailable.",
       );
     },
@@ -162,7 +162,7 @@ export function usePresets({ design, onLoad }: PresetSource) {
       setChosenPreset("");
       presetFeedback(
         writePresetLibrary([])
-          ? "Saved designs deleted."
+          ? "Saved trains deleted."
           : "Deleted for this session; browser storage is unavailable.",
       );
     },

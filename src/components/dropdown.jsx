@@ -2,7 +2,7 @@ import { ChevronDown, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../prototype-ui/src/index.js";
 
-/** Styled list shared by the construction selector and the preset loader. */
+/** Styled list shared by the construction selector and the saved-train loader. */
 export function DropdownSelect({
   id,
   label,

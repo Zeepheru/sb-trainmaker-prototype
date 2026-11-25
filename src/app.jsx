@@ -115,7 +115,7 @@ export function App({ standalone = true } = {}) {
                 </div>
               )}
               {tab === "Debug" && (
-                <ConfigPanel id='debug-storage' title='Browser saved designs'>
+                <ConfigPanel id='debug-storage' title='Browser Saved Trains'>
                   {presets.presets.length ? (
                     presets.presets.map((p) => (
                       <div key={p.name} className='type-row'>
@@ -123,9 +123,9 @@ export function App({ standalone = true } = {}) {
                         <Button
                           variant='ghost'
                           size='sm'
-                          aria-label={"Delete saved design " + p.name}
+                          aria-label={"Delete saved train " + p.name}
                           onClick={() => {
-                            if (window.confirm("Delete saved design " + p.name + "?")) presets.deletePreset(p.name);
+                            if (window.confirm("Delete saved train " + p.name + "?")) presets.deletePreset(p.name);
                           }}
                         >
                           ×
@@ -133,17 +133,17 @@ export function App({ standalone = true } = {}) {
                       </div>
                     ))
                   ) : (
-                    <p className='help'>No saved designs.</p>
+                    <p className='help'>No saved trains.</p>
                   )}
                   <Button
                     variant='outline'
                     size='sm'
                     disabled={!presets.presets.length}
                     onClick={() => {
-                      if (window.confirm("Delete all saved designs?")) presets.deleteAll();
+                      if (window.confirm("Delete all saved trains?")) presets.deleteAll();
                     }}
                   >
-                    Delete all saved designs
+                    Delete all saved trains
                   </Button>
                 </ConfigPanel>
               )}

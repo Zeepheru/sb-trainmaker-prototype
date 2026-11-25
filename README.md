@@ -37,7 +37,7 @@ Configuration panels collapse independently. Numeric controls accept typed value
 
 Selected buttons use the game's default variant, including tabs, deck choices, toggles and selected cars/types.
 
-The **Dark mode** header toggle themes controls and diagrams together. It initially follows the system preference, then saves an explicit choice separately from train presets. Reset all and preset loading retain it. An embedded mod can render `<App standalone={false} />` to inherit the game's theme without changing its global theme or showing the standalone toggle.
+The **Dark mode** header toggle themes controls and diagrams together. It initially follows the system preference, then saves an explicit choice separately from saved trains. Reset all and train loading retain it. An embedded mod can render `<App standalone={false} />` to inherit the game's theme without changing its global theme or showing the standalone toggle.
 
 ## Geometry and capacity
 
@@ -51,11 +51,11 @@ End areas support occupied/cab appearance, a driving-end flag and a centered pas
 
 Standing capacity is calculated from usable space across all decks, rounded down once per physical car. Set totals count every instance, including repeated types. The sidebar shows per-car averages, set totals and minimum/maximum train totals; fixed train operating costs are added once.
 
-## Presets
+## Trains
 
-The toolbar saves named snapshots in browser storage and imports/exports local JSON. Save again under the same name to replace a snapshot. Imported settings are validated before replacing the design; invalid JSON or setting types leave the design intact. Storage failures retain presets for the session and report that JSON export is needed.
+The toolbar saves named snapshots in browser storage and imports/exports local JSON. Save again under the same name to replace a snapshot. Imported settings are validated before replacing the design; invalid JSON or setting types leave the design intact. Storage failures retain trains for the session and report that JSON export is needed.
 
-Presets now use **version 2**. Earlier presets are not supported. The example [metro-2-3.json](presets/metro-2-3.json) uses the new format.
+Train JSON files use **version 2**. Earlier formats are not supported. Selecting a saved train loads it immediately, with confirmation before discarding unsaved changes. **Load default presets** adds JSON files from `presets/` to the saved-train library; an empty folder is supported.
 
 ```json
 {
@@ -80,7 +80,7 @@ Omitted settings receive defaults. Calculated geometry is rebuilt; the saved `in
 - `src/model.ts` / `src/config.ts`: reusable seating/aisle geometry and seat assumptions.
 - `src/performance.ts`: game-reference acceleration curve and simulation.
 - `src/presets.ts`: versioned JSON validation, storage and downloads.
-- `src/hooks/`: design editing and preset actions.
+- `src/hooks/`: design editing and saved-train actions.
 - `src/components/`: tab panels, drawings and shared controls.
 
 Data modules use strict TypeScript; presentation remains JSX with the automatic JSX runtime. See [prototype.md](docs/prototype.md) for the implemented behavior and assumptions.
