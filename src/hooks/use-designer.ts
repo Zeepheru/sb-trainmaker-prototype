@@ -29,6 +29,7 @@ export function useDesigner() {
   const stats = setStatistics(design);
   const errorGroups = [
     { id: "bogies", title: "Bogies", errors: stats.bogies.errors },
+    { id: "cabs", title: "Cabs", errors: stats.cabErrors },
   ].filter((group) => group.errors.length > 0);
   const commit = (next: Design) => setDesign(normalizeDesign(next));
   const uid = (prefix: string, used: { id: string }[]) => {

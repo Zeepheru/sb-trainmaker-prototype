@@ -6,9 +6,9 @@ A browser-based Subway Builder train designer using the supplied `prototype-ui` 
 
 The presets toolbar stays above a statistics sidebar and tabbed editor. The sidebar contains a front view with flanged wheels, an axle and gauge-dependent flange spacing. The front graphic is independent of editor selection. Its solid outline runs from the over-wheel physical underside (mid-floor elevation minus floor thickness) to the first car's external roof height. Translucent outline extensions show the lowest physical floor and tallest roof across cars used in the set; unused car types do not contribute. Interior floor lines are omitted. A dotted line and annotation mark the train-wide maximum external height, and a bottom dimension line with arrowheads labels the train width without extension lines. The front view uses a fixed scale of 55 CSS pixels per metre on all screen sizes; its area grows vertically with the maximum external height instead of shrinking the drawing to fit a height cap.
 
-Tabs are Physical (initial), Sets, Cars, Performance and Cost. Errors is enabled and highlighted when bogie or wheel-housing errors exist. Invalid wheel configurations remain editable, render normally with offending bogies highlighted, and can be saved/exported as drafts. Other geometry keeps its existing automatic constraints. Debug appears with `?debug` and provides browser-preset deletion controls. Track assignments remain a placeholder for future work.
+Tabs are General (initial), Sets, Cars, Performance and Cost. Errors is enabled and highlighted when bogie or wheel-housing errors exist. Invalid wheel configurations remain editable, render normally with offending bogies highlighted, and can be saved/exported as drafts. Other geometry keeps its existing automatic constraints. Debug appears with `?debug` and provides browser-preset deletion controls. Track assignments remain a placeholder for future work.
 
-Panels have independent collapse buttons and title-cased headers. Doors and Train-Wide Parameters use Dimensions/Positioning and Dimensions/Interior subheadings respectively. Door width is in Cars / Doors; train width is also exposed in Cars / Train-Wide Parameters. The Physical tab includes multiline train notes, saved with the design and included in JSON presets.
+Panels have independent collapse buttons and title-cased headers. Doors and Train-Wide Parameters use Dimensions/Positioning and Dimensions/Interior subheadings respectively. Door width is in Cars / Doors; train width is also exposed in Cars / Train-Wide Parameters. The General tab includes multiline train notes, saved with the design and included in JSON presets.
 
 Panels have independent collapse buttons. Numeric fields use typed inputs between horizontal minus/plus buttons. There is no super-compact mode or default slider. Selectors use arrow buttons and a styled dropdown; toggles use arrows around On/Off. Tooltips contain descriptions, bounds and step information. Reset all restores the design without deleting saved presets.
 
@@ -32,7 +32,7 @@ Strict TypeScript contracts in `src/design.ts` distinguish:
 
 Editing a type changes every occurrence. Types can be added from the default, duplicated, renamed and deleted. Only unused, non-default types can be deleted. At least one type and instance remain. Changing an instance's type preserves its identity.
 
-The Sets tab provides insertion points at both ends and between instances, confirmed instance deletion, drag-and-drop ordering, Move left/right buttons and reversal. Its view selector offers Simplified, Side-on, Top-down and Both. A separate scale selector offers Fit all and Standard size. Fit all sizes every preview into the available width without horizontal scrolling. Standard size uses lengths proportional to each car's configured length and supports horizontal scrolling, including via the mouse wheel, for every view.
+The Sets tab provides insertion points at both ends and between instances, confirmed instance deletion, Move left/right buttons for ordering and reversal. Its view selector offers Simplified, Side-on, Top-down and Both. A separate scale selector offers Fit all and Standard size. Fit all sizes every preview into the available width without horizontal scrolling. Standard size uses lengths proportional to each car's configured length and supports horizontal scrolling, including via the mouse wheel, for every view.
 
 Clicking away from a car instance and its controls deselects the instance while retaining the selected type. With no instance selected, instance actions are disabled and clicking a car type selects it for editing without changing the set. With an instance selected, clicking a type assigns it to that instance. A car type always remains selected, including unused types. Standing and interior floor areas appear in per-car statistics rather than the main sidebar.
 
@@ -86,7 +86,7 @@ train length         = set length × number of sets
 
 Offsets measured from car ends use the physical body end. Occupied end length measures usable footprint inward from the inside wall. Floor spans exclude outside end walls.
 
-Mid and optional lower floor elevations are train-wide, editable in Physical and directly through Cars. Active modes that need a lower floor initialize its default and retain a value. Default cabin height is train-wide. Double-deck car types can independently override lower and upper cabin clear heights; mid-level cabins and single-deck cars use the default. Each override has a leading bundled switch and the subtitle “Using train-wide default” or “Car-type override”. Inherited values are disabled with increment/decrement controls hidden but their space preserved. First enabling copies the current default, disabling preserves the saved override, and re-enabling restores it within current constraints. The field component supports custom subtitles for other inheritance sources.
+Mid and optional lower floor elevations are train-wide, editable in General and directly through Cars. Active modes that need a lower floor initialize its default and retain a value. Default cabin height is train-wide. Double-deck car types can independently override lower and upper cabin clear heights; mid-level cabins and single-deck cars use the default. Each override has a leading bundled switch and the subtitle “Using train-wide default” or “Car-type override”. Inherited values are disabled with increment/decrement controls hidden but their space preserved. First enabling copies the current default, disabling preserves the saved override, and re-enabling restores it within current constraints. The field component supports custom subtitles for other inheritance sources.
 
 Cars without mid-level cabins (uniform double deck and through upper deck) omit the mid-floor cabin height field. Lower override height controls upper floor elevation and stair rise/run; upper override height controls its ceiling. Edits preserve the other cabin height and constrain the edited value to the 1.8–3 m range, external height cap, and available stair space. Limiting reasons appear in field tooltips. Train-wide edits preserve enabled overrides and constrain the edited train-wide parameter across all car types. If the default no longer fits, disabling an override is unavailable until the default or car geometry is adjusted; its tooltip explains why. Inactive deck configurations retain their overrides.
 
@@ -124,7 +124,7 @@ Transition offsets locate different-height regions; stair offsets locate stairwe
 
 Allocate in this order:
 
-1. Physical car length.
+1. General car length.
 2. Deck segments and stair runs.
 3. Doors within eligible floor regions.
 4. Occupied end regions.
@@ -192,12 +192,28 @@ Offsets refer to bogie centers and use 0.1 m steps / 1 m coarse steps. Their nor
 
 A two-axle bogie envelope is `wheelbase + 1.5D` long; a single-axle envelope is `1.5D` long. Both require `1.1D` height above rail. Validation checks physical floor undersides, transition stair undersides, support at mid-floor elevation, envelope overlaps, set-end overhangs, and a maximum of two overlapping envelopes per car. Shared bogies count toward both adjoining cars. Errors identify offending bogies and car instances. Only offending bogies and their Cars envelope areas use the error color.
 
-The set renderer uses one SVG layer over the complete car track, aligned to the common rail in Side-on and Both. Bogies span car and gap boundaries without being clipped into car buttons; pointer events pass through for selection, insertion and dragging. The same layer works in Fit all and Standard size, including horizontal scrolling and resizing.
+The set renderer uses one SVG layer over the complete car track, aligned to the common rail in Side-on and Both. Bogies span car and gap boundaries without being clipped into car buttons; pointer events pass through for selection and insertion. The same layer works in Fit all and Standard size, including horizontal scrolling and resizing.
 
 ## Uniform low floor
 
-The train-wide toggle in Physical / Floor & cabin heights switches every type to a continuous low deck. Only low-floor height (0.2–1 m) and the shared cabin height are exposed; deck choices and mid-floor elevation controls are hidden. Wheel diameter is capped at 800 mm when enabled. Disabling returns every type to a uniform mid deck, setting its floor to the minimum available step that clears `1.1D` plus external floor thickness.
+The train-wide toggle in General / Floor & cabin heights switches every type to a continuous low deck. Only low-floor height (0.2–1 m) and the shared cabin height are exposed; deck choices and mid-floor elevation controls are hidden. Wheel diameter is capped at 800 mm when enabled. Disabling returns every type to a uniform mid deck, setting its floor to the minimum available step that clears `1.1D` plus external floor thickness.
 
 On each car, the bogie envelope must be covered on both sides by the union of transverse sections' non-standing footprints or occupied areas. Inter-car gaps are exempt. The required width from each outer wall is `(train width − gauge) / 2 + 0.2 m`. The available aisle is `gauge − 0.4 m`; a conflict with minimum aisle width is reported separately and highlights the frontal wheel housings rather than recoloring bogies for that width conflict. Other seating-coverage errors still identify offending bogies.
 
 The sidebar removes the axle, starts the body rectangle at the low-floor underside and draws dotted raised wheel housings. Low-floor validation retains its required seating coverage even if a wheel could clear the low floor vertically.
+
+
+### Preset loading
+
+Choosing an entry in Saved presets loads it immediately. A new unsaved design, parameter edits, notes edits, and preset-name changes prompt for confirmation before replacement. Cancelling leaves the design, name, and selected preset intact. Saving in the browser, exporting JSON, or loading a preset establishes the saved state; importing JSON uses the same replacement confirmation.
+
+Load default presets adds the JSON files from the repository's `presets/` folder to the browser library without changing the current design. Existing entries with matching preset names are retained, so repeated imports are safe. An empty folder is supported and reports that no defaults are available. The development server generates `presets/index.json` dynamically; static builds generate and include the same manifest and JSON files. Add JSON preset files directly to `presets/` (reserve `index.json` for this generated file); rebuilding includes them in static deployments.
+
+
+### Cabs and driving ends
+
+Selecting Cab enables the driving end and initializes its occupied length to at least 1 m. If no driving-end gangway is configured, cab activation switches the end aisle off. A driving end can exist without a cab, and driving ends remain optional for a design. Cab driving controls stay on while the cab exists; multi-car set endpoints retain the existing outward-facing orientation rules.
+
+Each full-width cab needs at least 0.8 m interior width. Split cabs require 0.8 m on each side, plus the greater of the minimum aisle width and actual end aisle/gangway width. If a door, stair, or opposite end prevents the 1 m minimum length, the layout is retained and the short cab is flagged instead of repositioning other features. Cab errors appear in their own collapsible Errors group, mark exported presets invalid, and show a translucent red rectangle with a red border across the affected end section in top-down views. Each cab footprint has a SquareUser icon; split cabs show an icon on each side.
+
+Driving-end areas with an enabled end aisle use the train-wide minimum aisle width when the driving-end gangway is disabled, and gangway width when it is enabled. Non-driving end areas retain gangway-width passages. Cab-width validation uses this effective passage width.

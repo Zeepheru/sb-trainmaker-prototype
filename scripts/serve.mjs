@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compileModule, needsCompilation } from "./jsx.mjs";
+import { defaultPresetFiles } from "./default-presets.mjs";
 const preview = process.argv.includes("--dist");
 const root = fileURLToPath(new URL(preview ? "../dist/" : "../", import.meta.url));
 const mime = {
@@ -21,6 +22,11 @@ http
   .createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+      if (!preview && pathname === "/presets/index.json") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(await defaultPresetFiles(root)));
+        return;
+      }
       const file = path.resolve(root, "." + (pathname === "/" ? "/index.html" : pathname));
       if (path.relative(root, file).startsWith("..")) {
         res.writeHead(403).end();

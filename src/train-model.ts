@@ -319,6 +319,7 @@ export function calculateCar(g: GlobalConfig, t: CarType, preferredKey?: string)
   }
   for (const index of [0, 1] as const) {
     const config = { ...t.ends[index] };
+    if (config.kind === "cab") config.driving = true;
     const gangway = config.driving ? g.drivingGangway : g.nonDrivingGangway;
     if (gangway) config.aisle = true;
     const atEnd = (d: DeckSpan) => index === 0 ? d.start <= A.wall + EPS : d.end >= physicalLength - A.wall - EPS;
@@ -343,9 +344,9 @@ export function calculateCar(g: GlobalConfig, t: CarType, preferredKey?: string)
       0,
       Math.min(Math.min(...boundaries) - A.wall, physicalLength - 2 * A.wall - otherLength),
     );
-    config.length = clamp(config.length, 0, maxLength);
+    config.length = clamp(config.kind === "cab" ? Math.max(A.minCabLength, config.length) : config.length, 0, maxLength);
     const x = index === 0 ? A.wall : physicalLength - A.wall - config.length;
-    const passageWidth = config.aisle ? g.gangwayWidth : 0;
+    const passageWidth = config.aisle ? (config.driving && !gangway ? g.aisleWidth : g.gangwayWidth) : 0;
     const strip = (iw - passageWidth) / 2;
     const occupied =
       passageWidth > 0
@@ -354,7 +355,20 @@ export function calculateCar(g: GlobalConfig, t: CarType, preferredKey?: string)
             { x, y: A.wall + strip + passageWidth, width: config.length, height: strip },
           ]
         : [{ x, y: A.wall, width: config.length, height: iw }];
+    const errors: string[] = [];
+    if (config.kind === "cab") {
+      const minimumAisleLimits = g.aisleWidth > passageWidth + EPS;
+      const clearance = minimumAisleLimits ? g.aisleWidth : passageWidth;
+      const clearanceLabel = minimumAisleLimits || (config.driving && !gangway)
+        ? "minimum aisle" : gangway ? "gangway" : "end aisle";
+      const requiredWidth = config.aisle ? 2 * A.minCabWidth + clearance : A.minCabWidth;
+      if (iw < requiredWidth - EPS)
+        errors.push(`Cab${config.aisle ? "s" : ""} require at least ${requiredWidth.toFixed(2)} m interior width${config.aisle ? ` (two ${A.minCabWidth} m cabs plus the ${Number(clearance.toFixed(2))} m ${clearanceLabel})` : ""}; ${iw.toFixed(2)} m is available.`);
+      if (config.length < A.minCabLength - EPS)
+        errors.push(`Cab requires at least ${A.minCabLength.toFixed(2)} m length; only ${config.length.toFixed(2)} m is available before a door, stair or opposite end.`);
+    }
     ends.push({
+      errors,
       index,
       config,
       level: endLevel,
@@ -644,7 +658,15 @@ export function editCarType(before: Design, id: string, patch: Partial<CarType>)
   const next = structuredClone(before),
     t = next.carTypes.find((t) => t.id === id)!;
   if (patch.mode && modeUnavailable(next.globals, { ...t, ...patch }, patch.mode)) return before;
+  const previousEnds = t.ends;
   Object.assign(t, structuredClone(patch));
+  if (patch.ends) for (const [index, end] of t.ends.entries()) {
+    if (end.kind === "cab" && previousEnds[index].kind !== "cab") {
+      end.driving = true;
+      end.length = Math.max(A.minCabLength, end.length);
+      if (!next.globals.drivingGangway) end.aisle = false;
+    }
+  }
   if (patch.cabinHeights) {
     for (const level of ["lower", "upper"] as const) {
       const entry = t.cabinHeights[level];
@@ -698,6 +720,8 @@ export function setStatistics(design: Design) {
   ) => design.cars.reduce((n, c) => n + layouts[c.typeId][key], 0);
   return {
     bogies: calculateBogies(design, layouts),
+    cabErrors: design.carTypes.flatMap(t => layouts[t.id].ends.flatMap(end =>
+      end.errors.map(error => `${t.name || "Unnamed type"}, ${end.index === 0 ? "front" : "rear"} end: ${error}`))),
     cars: design.cars.length,
     length: design.cars.reduce((n, c) => n + design.carTypes.find((t) => t.id === c.typeId)!.length, 0),
     seats: sum("seats"),

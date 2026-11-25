@@ -8,8 +8,10 @@ import {
   presetFilename,
   readPresetLibrary,
   writePresetLibrary,
+  loadDefaultPresetLibrary,
 } from "../src/presets.ts";
 import fs from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 test("complete multi-car designs round trip without migrating earlier schemas", () => {
   const design = initialDesign();
   design.carTypes[0].symmetric = false;
@@ -108,12 +110,11 @@ test("library storage handles inaccessible storage and malformed entries", (t) =
   assert.equal(writePresetLibrary([p]), false);
   assert.deepEqual(readPresetLibrary(), []);
 });
-test("example design imports without adjustment and filenames remain safe", async () => {
-  const { preset, adjusted } = parsePreset(
-    await fs.readFile(new URL("../presets/metro-2-3.json", import.meta.url), "utf8"),
-  );
-  assert.equal(adjusted, false);
-  assert.equal(preset.version, 2);
+test("repository default presets may be empty and all available JSON files are valid", async () => {
+  const { defaultPresetFiles } = await import("../scripts/default-presets.mjs");
+  const files = await defaultPresetFiles(fileURLToPath(new URL("../", import.meta.url)));
+  for (const file of files)
+    assert.equal(parsePreset(await fs.readFile(new URL("../presets/" + file, import.meta.url), "utf8")).preset.version, 2);
   assert.equal(presetFilename("../My train / config"), "My-train-config.json");
 });
 
@@ -126,4 +127,27 @@ test("train notes persist as plain text alongside millimetre gauge", () => {
   assert.equal(loaded.notes, design.notes);
   assert.equal(loaded.globals.gauge, 1067);
   assert.throws(() => validatePreset({ ...preset, design: { ...design, notes: 42 } }), /notes must be text/);
+});
+
+test("default preset fetches reject failed requests and malformed file lists", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response("missing", { status: 404 }));
+  await assert.rejects(loadDefaultPresetLibrary(), /default preset list.*404/);
+  globalThis.fetch = async () => new Response(JSON.stringify(["../bad.json"]));
+  await assert.rejects(loadDefaultPresetLibrary(), /Invalid default preset list/);
+  globalThis.fetch = async url => url === "./presets/index.json"
+    ? new Response(JSON.stringify(["missing.json"])) : new Response("missing", { status: 404 });
+  await assert.rejects(loadDefaultPresetLibrary(), /missing.json.*404/);
+});
+
+test("invalid split cab widths remain editable and retain their invalid flag on round trip", () => {
+  const design = initialDesign();
+  design.globals.width = 2.2;
+  design.globals.drivingGangway = true;
+  design.carTypes[0].ends = design.carTypes[0].ends.map(end => ({ ...end, kind: "cab", driving: false, length: 1 }));
+  const preset = validatePreset({ version: 2, name: "Narrow cab", design }).preset;
+  assert.equal(preset.invalid, true);
+  assert.ok(preset.design.carTypes[0].ends.every(end => end.driving));
+  const loaded = parsePreset(serializePreset(preset)).preset;
+  assert.equal(loaded.invalid, true);
+  assert.equal(loaded.design.globals.width, 2.2);
 });

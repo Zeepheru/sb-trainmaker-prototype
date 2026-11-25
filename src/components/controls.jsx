@@ -353,7 +353,7 @@ export function CycleSelect({ id, label, value, options, onValueChange, descript
   );
 }
 
-export function Toggle({ id, label, checked, onChange, description }) {
+export function Toggle({ id, label, checked, onChange, description, disabled = false }) {
   return (
     <div className='toggle-row'>
       <div className='control-label'>
@@ -363,6 +363,7 @@ export function Toggle({ id, label, checked, onChange, description }) {
       <div className='cycle-control'>
         <Button
           type='button'
+          disabled={disabled}
           variant='ghost'
           size='sm'
           className='control-arrow'
@@ -374,6 +375,7 @@ export function Toggle({ id, label, checked, onChange, description }) {
         <Button
           id={id}
           type='button'
+          disabled={disabled}
           variant={checked ? "default" : "outline"}
           className='toggle-value'
           aria-pressed={checked}
@@ -383,6 +385,7 @@ export function Toggle({ id, label, checked, onChange, description }) {
         </Button>
         <Button
           type='button'
+          disabled={disabled}
           variant='ghost'
           size='sm'
           className='control-arrow'

@@ -138,6 +138,13 @@ var Plus = createLucideIcon("Plus", [
   ["path", { d: "M12 5v14", key: "s699le" }]
 ]);
 
+// node_modules/lucide-react/dist/esm/icons/square-user.js
+var SquareUser = createLucideIcon("SquareUser", [
+  ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }],
+  ["circle", { cx: "12", cy: "10", r: "3", key: "ilqhr7" }],
+  ["path", { d: "M7 21v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2", key: "1m6ac2" }]
+]);
+
 // node_modules/lucide-react/dist/esm/icons/trash.js
 var Trash = createLucideIcon("Trash", [
   ["path", { d: "M3 6h18", key: "d0wm0j" }],
@@ -156,6 +163,7 @@ export {
   MoveRight,
   Pencil,
   Plus,
+  SquareUser,
   Trash
 };
 /*! Bundled license information:
@@ -175,6 +183,7 @@ lucide-react/dist/esm/icons/move-left.js:
 lucide-react/dist/esm/icons/move-right.js:
 lucide-react/dist/esm/icons/pencil.js:
 lucide-react/dist/esm/icons/plus.js:
+lucide-react/dist/esm/icons/square-user.js:
 lucide-react/dist/esm/icons/trash.js:
 lucide-react/dist/esm/lucide-react.js:
   (**

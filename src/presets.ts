@@ -175,11 +175,12 @@ export function validatePreset(value: unknown): { preset: DesignPreset; adjusted
   }
   const requested = { notes: str(input.notes, "", "notes"), globals, carTypes, cars, defaultTypeId, bogies };
   const design = normalizeDesign(requested);
+  const stats = setStatistics(design);
   return {
     preset: {
       version: 2,
       name: str(raw.name, "Untitled train", "name").trim() || "Untitled train",
-      invalid: setStatistics(design).bogies.errors.length > 0,
+      invalid: stats.bogies.errors.length > 0 || stats.cabErrors.length > 0,
       design,
     },
     adjusted: JSON.stringify(requested) !== JSON.stringify(design),
@@ -205,6 +206,19 @@ export function presetFilename(name: string): string {
       .replace(/^-+|-+$/g, "")
       .slice(0, 80) || "train-design") + ".json"
   );
+}
+export async function loadDefaultPresetLibrary(): Promise<DesignPreset[]> {
+  const manifest = await fetch("./presets/index.json", { cache: "no-store" });
+  if (!manifest.ok) throw Error(`Could not read the default preset list (${manifest.status}).`);
+  const files: unknown = await manifest.json();
+  if (!Array.isArray(files) || files.some(file => typeof file !== "string" ||
+    !/^[^/\\]+\.json$/i.test(file) || file === "index.json"))
+    throw Error("Invalid default preset list.");
+  return Promise.all(files.map(async (file: string) => {
+    const response = await fetch(`./presets/${encodeURIComponent(file)}`);
+    if (!response.ok) throw Error(`Could not read ${file} (${response.status}).`);
+    return parsePreset(await response.text()).preset;
+  }));
 }
 export function readPresetLibrary(): DesignPreset[] {
   try {

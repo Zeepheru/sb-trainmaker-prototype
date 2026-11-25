@@ -122,6 +122,7 @@ export interface DeckSection extends SectionLayout {
   level: DeckLevel;
 }
 export interface EndLayout extends Rectangle {
+  errors: string[];
   index: Side;
   config: CarEnd;
   level: DeckLevel;

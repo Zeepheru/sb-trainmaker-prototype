@@ -25,7 +25,7 @@ The production build is in `dist/` and can be served by any static HTTP server.
 
 ## Editor
 
-- **Physical:** shared width, inter-car gap, gauge, floor/cabin heights, maximum height, gangways, and minimum/maximum sets per train.
+- **General:** shared width, inter-car gap, gauge, floor/cabin heights, maximum height, gangways, and minimum/maximum sets per train.
 - **Sets:** add, remove, reorder and reverse car instances. Edit shared car types once, then reuse them in the set. Choose Simplified, Side-on, Top-down or Both, independently of the scale: Fit all shrinks the previews into the panel; Standard size retains their normal size and allows horizontal mouse-wheel scrolling. Move left/right buttons supplement drag-and-drop.
 - **Cars:** edit a type's length, symmetry, doors, decks, ends and seating. Select a section in the interior to configure it; click elsewhere to deselect. Choose Side-on, Top-down or Both. Both views share the same longitudinal scale and alignment.
 - **Performance:** speed, the game's acceleration-curve parameters, uniform deceleration, and speed/acceleration graphs over time.

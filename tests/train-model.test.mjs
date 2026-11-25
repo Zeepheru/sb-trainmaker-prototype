@@ -441,3 +441,29 @@ test("height metadata uses centimetre steps and gauge is stored in millimetres",
   close(editGlobal(adjusted, "cabinHeight", 2.03).globals.cabinHeight, 2.03);
   assert.equal(editGlobal(d, "gauge", 1067).globals.gauge, 1067);
 });
+
+test("driving-end passages use aisle width unless the driving gangway is enabled", () => {
+  let d = initialDesign();
+  d = editCarType(d, "type-1", { symmetric: false, ends: [
+    { length: 1, kind: "occupied", driving: true, aisle: true },
+    { length: 1, kind: "occupied", driving: false, aisle: true },
+  ] });
+  d = editGlobal(d, "gangwayWidth", 1.5);
+  const passage = end => end.occupied[1].y - end.occupied[0].y - end.occupied[0].height;
+  let layout = calculateCar(d.globals, d.carTypes[0]);
+  close(passage(layout.ends[0]), d.globals.aisleWidth);
+  close(passage(layout.ends[1]), 1.5);
+  d = editGlobal(d, "aisleWidth", 0.8);
+  layout = calculateCar(d.globals, d.carTypes[0]);
+  close(passage(layout.ends[0]), 0.8);
+  close(passage(layout.ends[1]), 1.5);
+  d = editGlobal(d, "drivingGangway", true);
+  layout = calculateCar(d.globals, d.carTypes[0]);
+  close(passage(layout.ends[0]), 1.5);
+  d = editGlobal(d, "drivingGangway", false);
+  d = editCarType(d, "type-1", { ends: [{ ...d.carTypes[0].ends[0], kind: "cab" }, d.carTypes[0].ends[1]] });
+  d = editCarType(d, "type-1", { ends: [{ ...d.carTypes[0].ends[0], aisle: true }, d.carTypes[0].ends[1]] });
+  layout = calculateCar(d.globals, d.carTypes[0]);
+  close(passage(layout.ends[0]), 0.8);
+  assert.equal(layout.ends[0].errors.length, 0); // The disabled 1.5 m gangway must not constrain this cab.
+});

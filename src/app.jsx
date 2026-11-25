@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, TooltipProvider } from "../prototype-ui/src/index.js";
 import { CostTab, PerformanceTab } from "./components/performance-panel.jsx";
 import { PresetsPanel } from "./components/presets-panel.jsx";
-import { CarsTab, ConfigPanel, PhysicalTab, SetsTab, StatsSidebar } from "./components/train-editor.jsx";
+import { CarsTab, ConfigPanel, GeneralTab, SetsTab, StatsSidebar } from "./components/train-editor.jsx";
 import { useDesigner } from "./hooks/use-designer.ts";
 import { usePresets } from "./hooks/use-presets.ts";
 import { useTheme } from "./hooks/use-theme.ts";
@@ -10,7 +10,7 @@ import { useTheme } from "./hooks/use-theme.ts";
 export function App({ standalone = true } = {}) {
   const { darkMode, toggleTheme } = useTheme(standalone);
   const designer = useDesigner();
-  const [tab, setTab] = useState("Physical");
+  const [tab, setTab] = useState("General");
   const tabsRef = useRef(null);
   const debug = typeof location !== "undefined" && new URLSearchParams(location.search).has("debug");
   const presets = usePresets({ design: designer.design, onLoad: designer.applyPreset });
@@ -22,7 +22,7 @@ export function App({ standalone = true } = {}) {
     document.addEventListener("click", clear, true);
     return () => document.removeEventListener("click", clear, true);
   }, [designer.deselectSection, designer.deselectInstance, tab]);
-  const tabs = ["Physical", "Sets", "Cars", "Performance", "Cost", "Errors", ...(debug ? ["Debug"] : [])];
+  const tabs = ["General", "Sets", "Cars", "Performance", "Cost", "Errors", ...(debug ? ["Debug"] : [])];
   return (
     <main>
       <TooltipProvider delayDuration={200}>
@@ -93,7 +93,7 @@ export function App({ standalone = true } = {}) {
               ))}
             </div>
             <div role='tabpanel' id={"panel-" + tab} aria-labelledby={"tab-" + tab} tabIndex='0'>
-              {tab === "Physical" && <PhysicalTab designer={designer} />}
+              {tab === "General" && <GeneralTab designer={designer} />}
               {tab === "Sets" && <SetsTab designer={designer} onEditType={() => setTab("Cars")} />}
               {tab === "Cars" && <CarsTab designer={designer} />}
               {tab === "Performance" && <PerformanceTab designer={designer} />}

@@ -1,9 +1,10 @@
+import { SquareUser } from "lucide-react";
 import { useId } from "react";
 import { GEOMETRY as A, DESIGN_PARAMETERS as P, wheelGeometry } from "../design-config.ts";
 import { subtractRectangles } from "../model.ts";
 
 const levelY = (level, width, hasUpper) => (hasUpper && level !== "upper" ? width + 0.9 : 0);
-const FRONT_RAIL = { headWidth: 0.105, headHeight: 0.11, webWidth: 0.027, baseWidth: 0.225, baseHeight: 0.06, height: 0.3 };
+const FRONT_RAIL = { headWidth: 0.105, headHeight: 0.099, webWidth: 0.027, baseWidth: 0.225, baseHeight: 0.054, height: 0.27 };
 const FRONT_VIEW_SCALE = 55; // CSS pixels per metre, including on smaller screens.
 export function FrontView({ globals: g, layouts, diameter = 650, aisleError = false }) {
   // Set order, rather than editor selection, determines the solid body outline.
@@ -72,24 +73,6 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
       />}
       {[left - wheel.treadWidth, right].map((x, i) => (
         <g key={i}>
-          <rect
-            data-wheel-core
-            x={x}
-            y={h - 2 * wheel.radius}
-            width={wheel.treadWidth}
-            height={2 * wheel.radius}
-            fill='var(--diagram-occupied)'
-          />
-          <polygon
-            data-wheel-flange
-            points={[
-              [i === 0 ? left : right, h - 2 * wheel.radius],
-              [i === 0 ? left + wheel.flangeWidth : right - wheel.flangeWidth, h - 2 * wheel.radius - wheel.flangeDepth],
-              [i === 0 ? left + wheel.flangeWidth : right - wheel.flangeWidth, h + wheel.flangeDepth],
-              [i === 0 ? left : right, h],
-            ].map(point => point.join(",")).join(" ")}
-            fill='var(--diagram-occupied)'
-          />
           {/* Gauge is measured between the inner head faces; the head tops stay at rail zero. */}
           <g data-rail transform={`translate(${i === 0 ? left - FRONT_RAIL.headWidth / 2 : right + FRONT_RAIL.headWidth / 2} ${h})`}>
             <path
@@ -111,6 +94,19 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
             x2={i === 0 ? left : right + FRONT_RAIL.headWidth}
             y1={h}
             y2={h}
+          />
+          <polygon
+            data-front-wheel
+            data-wheel-outline
+            points={[
+              [i === 0 ? x : x + wheel.treadWidth, h - 2 * wheel.radius],
+              [i === 0 ? left : right, h - 2 * wheel.radius],
+              [i === 0 ? left + wheel.flangeWidth : right - wheel.flangeWidth, h - 2 * wheel.radius - wheel.flangeDepth],
+              [i === 0 ? left + wheel.flangeWidth : right - wheel.flangeWidth, h + wheel.flangeDepth],
+              [i === 0 ? left : right, h],
+              [i === 0 ? x : x + wheel.treadWidth, h],
+            ].map(point => point.join(",")).join(" ")}
+            fill='var(--diagram-occupied)'
           />
         </g>
       ))}
@@ -404,6 +400,18 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
                 ))}
               </g>
             )}
+            {e.errors.length > 0 && <rect data-cab-error
+              x={e.x} y={e.y} width={Math.max(0.14, e.width)} height={e.height}
+              fill='var(--diagram-error)' fillOpacity={0.22}
+              stroke='var(--diagram-error)' strokeWidth={0.05} pointerEvents='none'>
+              <title>{e.errors.join(" ")}</title>
+            </rect>}
+            {e.config.kind === "cab" && e.occupied.map((r, i) => {
+              const size = Math.min(0.45, r.width * 0.65, r.height * 0.65);
+              return <SquareUser key={`cab-${i}`} data-cab-icon aria-hidden='true' pointerEvents='none'
+                x={r.x + (r.width - size) / 2} y={r.y + (r.height - size) / 2}
+                width={size} height={size} strokeWidth={1.5} fill='none' />;
+            })}
           </g>
         ))}
         {layout.blocked

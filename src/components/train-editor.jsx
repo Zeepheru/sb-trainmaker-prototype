@@ -10,7 +10,7 @@ import {
   TooltipTrigger,
 } from "../../prototype-ui/src/index.js";
 import { PARAMETERS, SEATING_TYPES } from "../config.ts";
-import { DECK_MODES, DECK_MODE_DESCRIPTIONS, DESIGN_PARAMETERS as P } from "../design-config.ts";
+import { DECK_MODES, DECK_MODE_DESCRIPTIONS, DESIGN_PARAMETERS as P, GEOMETRY } from "../design-config.ts";
 import { fmt } from "../format.js";
 import {
   cabinHeight,
@@ -66,7 +66,7 @@ function Numeric({ name, ...props }) {
   return <Field name={name} parameter={P[name] ?? PARAMETERS[name]} {...props} />;
 }
 
-export function PhysicalTab({ designer: d }) {
+export function GeneralTab({ designer: d }) {
   const g = d.design.globals;
   const minimum = Math.max(...d.design.carTypes.map((t) => minimumHeight(g, t.mode, t)));
   const sources = d.design.carTypes
@@ -178,7 +178,6 @@ export function PhysicalTab({ designer: d }) {
 }
 
 export function SetNavigator({ designer: d, view = "simplified", fitAll = true, editable = false }) {
-  const [dragged, setDragged] = useState(null);
   const scroller = useRef(null);
   useEffect(() => {
     const element = scroller.current;
@@ -231,16 +230,7 @@ export function SetNavigator({ designer: d, view = "simplified", fitAll = true, 
             key={car.id}
             className='car-slot'
             style={{ flex: fitAll ? type.length : `0 0 ${type.length * 24}px` }}
-            onDragOver={editable ? (e) => e.preventDefault() : undefined}
-            onDrop={
-              editable
-                ? (e) => {
-                    e.preventDefault();
-                    if (dragged !== null) d.moveInstance(dragged, i);
-                    setDragged(null);
-                  }
-                : undefined
-            }
+
           >
             {editable && i > 0 && (
               <Button
@@ -257,16 +247,6 @@ export function SetNavigator({ designer: d, view = "simplified", fitAll = true, 
             <Button
               type='button'
               variant={active ? "default" : "outline"}
-              draggable={editable}
-              onDragStart={
-                editable
-                  ? (e) => {
-                      setDragged(i);
-                      e.dataTransfer.setData("text/plain", String(i));
-                    }
-                  : undefined
-              }
-              onDragEnd={() => setDragged(null)}
               className={`car-instance ${car.typeId === d.typeId ? "same-type" : ""} ${car.id === d.instanceId ? "current" : ""}`}
               data-instance-selection={editable || undefined}
               aria-label={`Car ${i + 1}: ${type.name || "Unnamed type"}${car.reversed ? ", reversed" : ""}`}
@@ -479,7 +459,7 @@ export function SetsTab({ designer: d, onEditType }) {
                 </div>
               </dl>
               <p className='help'>
-                Select a type in the list to assign it to this instance. Drag cars or use Move left/right to reorder.
+                Select a type in the list to assign it to this instance. Use Move left/right to reorder.
               </p>
             </>
           ) : (
@@ -573,7 +553,9 @@ function EndControls({ designer: d, index, prefix = "end" }) {
         name='endLength'
         id={`${prefix}-${index}-length`}
         value={e.config.length}
+        min={e.config.kind === "cab" ? Math.min(GEOMETRY.minCabLength, e.maxLength) : 0}
         max={e.maxLength}
+        description={e.errors.join(" ")}
         onChange={(length) => d.updateEnd(index, { length })}
       />
       <CycleSelect
@@ -586,6 +568,8 @@ function EndControls({ designer: d, index, prefix = "end" }) {
       <Toggle
         id={`${prefix}-${index}-driving`}
         label='Driving end'
+        disabled={e.config.kind === "cab"}
+        description={e.config.kind === "cab" ? "A cab requires a driving end." : undefined}
         checked={e.config.driving}
         onChange={(driving) => d.updateEnd(index, { driving })}
       />
@@ -595,7 +579,7 @@ function EndControls({ designer: d, index, prefix = "end" }) {
         checked={e.config.aisle}
         onChange={(aisle) => d.updateEnd(index, { aisle })}
         description={
-          e.gangway ? "Required by the global gangway setting." : "Without an aisle the entire footprint is occupied."
+          `${e.gangway ? "Required by the global gangway setting. " : "Without an aisle the entire footprint is occupied. "}Driving ends use gangway width when the driving-end gangway is enabled, and minimum aisle width otherwise. Non-driving ends use gangway width.`
         }
       />
     </div>
@@ -973,7 +957,12 @@ export function CarsTab({ designer: d }) {
             )}
           </div>
         </ConfigPanel>
-        <ConfigPanel id='car-ends' title='Car Ends' data-section-selection>
+        <ConfigPanel
+          id='car-ends'
+          title='Car Ends'
+          description='Occupied ends are purely visual. Driving ends are optional; direction is enforced only for cars at the ends of multi-car sets. A cab always includes a driving end and needs at least 0.8 m width × 1 m length per cab section.'
+          data-section-selection
+        >
           <div className='fields'>
             {!t.symmetric && (
               <CycleSelect

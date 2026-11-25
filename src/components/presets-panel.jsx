@@ -6,12 +6,14 @@ export function PresetsPanel({
   presetName,
   setPresetName,
   chosenPreset,
-  setChosenPreset,
   presetStatus,
   presetError,
   importing,
+  loadingDefaults,
+  busy,
   savePreset,
   loadPreset,
+  loadDefaults,
   importPreset,
   exportPreset,
 }) {
@@ -27,7 +29,7 @@ export function PresetsPanel({
           aria-label='Preset name'
           onChange={(e) => setPresetName(e.target.value)}
         />
-        <Button size='sm' variant='outline' disabled={importing} onClick={savePreset}>
+        <Button size='sm' variant='outline' disabled={busy} onClick={savePreset}>
           Save preset
         </Button>
         <DropdownSelect
@@ -37,30 +39,30 @@ export function PresetsPanel({
           value={chosenPreset}
           options={presets.map((p) => ({ value: p.name, label: p.name }))}
           placeholder='Choose saved preset'
-          disabled={importing}
-          onValueChange={setChosenPreset}
+          disabled={busy}
+          onValueChange={loadPreset}
         />
-        <Button size='sm' variant='outline' disabled={!chosenPreset || importing} onClick={loadPreset}>
-          Load preset
+        <Button size='sm' variant='outline' disabled={busy} onClick={loadDefaults}>
+          {loadingDefaults ? "Loading defaults…" : "Load default presets"}
         </Button>
         <input
           id='preset-file'
           type='file'
           accept='.json,application/json'
           hidden={true}
-          disabled={importing}
+          disabled={busy}
           onChange={importPreset}
           aria-label='Import preset JSON file'
         />
         <Button
           size='sm'
           variant='outline'
-          disabled={importing}
+          disabled={busy}
           onClick={() => document.getElementById("preset-file").click()}
         >
           {importing ? "Loading…" : "Import JSON"}
         </Button>
-        <Button size='sm' variant='outline' disabled={importing} onClick={exportPreset}>
+        <Button size='sm' variant='outline' disabled={busy} onClick={exportPreset}>
           Export JSON
         </Button>
       </div>

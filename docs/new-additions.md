@@ -182,7 +182,7 @@ Notes regarding statistics:
 
 ### Main Tabs
 
-#### Physical
+#### General
 
 Separate into sections in an appropriate manner:
 

@@ -10,6 +10,8 @@ export const GEOMETRY = {
   minMidFloor: 0.7,
   minLowerFloor: 0.2,
   minCabin: 1.8,
+  minCabWidth: 0.8,
+  minCabLength: 1,
   minEndDeck: 1,
   minDeck: 1,
   minDoorBay: 0.3,

@@ -12,7 +12,7 @@ import {
   CarStatistics,
   ConfigPanel,
   GlobalField,
-  PhysicalTab,
+  GeneralTab,
   SectionEditor,
   SetNavigator,
   SetsTab,
@@ -26,8 +26,9 @@ import { calculateCar, initialDesign, normalizeDesign, doorSectionBounds } from 
 const internals = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
 const all = (n) =>
   !n || typeof n !== "object" ? [] : Array.isArray(n) ? n.flatMap(all) : [n, ...all(n.props?.children)];
-function polygonBounds(node) {
-  const points = node.props.points.split(" ").map(point => point.split(",").map(Number));
+function polygonBounds(node, indices) {
+  const vertices = node.props.points.split(" ").map(point => point.split(",").map(Number));
+  const points = indices ? indices.map(i => vertices[i]) : vertices;
   const xs = points.map(([x]) => x), ys = points.map(([, y]) => y);
   return { x: Math.min(...xs), y: Math.min(...ys),
     width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
@@ -301,7 +302,7 @@ test("App tabs switch panels and remove super-compact and sliders", (t) => {
     else delete globalThis.document;
   });
   const find = (predicate) => all(h.render()).find(predicate);
-  assert.ok(find((n) => n.type === PhysicalTab));
+  assert.ok(find((n) => n.type === GeneralTab));
   assert.equal(find((n) => n.props?.role === "tab" && n.props["aria-selected"]).props.variant, "default");
   assert.equal(
     find((n) => n.props?.id === "super-compact"),
@@ -320,12 +321,12 @@ test("App tabs switch panels and remove super-compact and sliders", (t) => {
   for (const listener of listeners) listener({ target: { closest: () => null } });
   assert.equal(setDesigner().instanceId, null);
   assert.equal(setDesigner().typeId, typeId);
-  find((n) => n.props?.role === "tab" && n.props.children === "Physical").props.onClick();
-  assert.ok(find((n) => n.type === PhysicalTab));
-  const designer = find((n) => n.type === PhysicalTab).props.designer;
+  find((n) => n.props?.role === "tab" && n.props.children === "General").props.onClick();
+  assert.ok(find((n) => n.type === GeneralTab));
+  const designer = find((n) => n.type === GeneralTab).props.designer;
   designer.pickSection(designer.layout.sections[0].key);
   for (const listener of listeners) listener({ target: { closest: () => null } });
-  assert.equal(find((n) => n.type === PhysicalTab).props.designer.selected, null);
+  assert.equal(find((n) => n.type === GeneralTab).props.designer.selected, null);
   assert.equal(listeners.size, 1);
 });
 test("configuration panels collapse independently and global fields are numeric-only by default", () => {
@@ -433,7 +434,10 @@ test("preset hook saves and reloads full designs, session storage errors remain 
   assert.equal(h.render().presets.length, 1);
   assert.match(h.render().presetStatus, /session/);
   d.get().updateType({ length: 24 });
-  h.render().loadPreset();
+  const previousWindow = globalThis.window;
+  globalThis.window = { confirm: () => true };
+  t.after(() => { if (previousWindow === undefined) delete globalThis.window; else globalThis.window = previousWindow; });
+  h.render().loadPreset(h.render().chosenPreset);
   assert.equal(loaded.version, 2);
   assert.equal(d.get().type.length, 20);
   h.render().deleteAll();
@@ -811,29 +815,32 @@ test("sidebar wheel cores use the configured diameter; car interiors show no ill
       const side = all(
         harness(() => TrainBlueprint({ globals: design.globals, layout, view: "side-on" })).render(),
       );
-      const frontCores = front.filter((n) => n.props?.["data-wheel-core"]);
+      const frontWheels = front.filter(n => n.props?.["data-front-wheel"]);
+      const frontCores = frontWheels.map(n => polygonBounds(n, [0, 1, 4, 5]));
+      assert.equal(front.some(n => n.props?.["data-wheel-core"] || n.props?.["data-wheel-flange"]), false);
       const sideCores = side.filter((n) => n.props?.["data-wheel-core"]);
       assert.equal(frontCores.length, 2);
+      assert.equal(front.filter(n => n.props?.["data-wheel-outline"]).length, 2);
       assert.equal(sideCores.length, 0);
       for (const core of frontCores) {
-        close(core.props.height, 2 * radius);
-        close(core.props.y + core.props.height, design.globals.maxHeight);
-        close(core.props.y + radius, design.globals.maxHeight - radius);
+        close(core.height, 2 * radius);
+        close(core.y + core.height, design.globals.maxHeight);
+        close(core.y + radius, design.globals.maxHeight - radius);
       }
       for (const core of sideCores) {
         assert.equal(core.type, "circle");
         close(core.props.r, radius);
         close(core.props.cy + core.props.r, layout.height);
       }
-      const flanges = front.filter((n) => n.props?.["data-wheel-flange"]);
+      const flanges = frontWheels;
       assert.equal(flanges.length, 2);
       for (const flange of flanges) {
-        const bounds = polygonBounds(flange);
+        const bounds = polygonBounds(flange, [1, 2, 3, 4]);
         assert.equal(flange.type, "polygon");
         assert.ok(bounds.y < design.globals.maxHeight - 2 * radius);
         assert.ok(bounds.y + bounds.height > design.globals.maxHeight);
       }
-      const [leftFlange, rightFlange] = flanges.map(polygonBounds);
+      const [leftFlange, rightFlange] = flanges.map(n => polygonBounds(n, [1, 2, 3, 4]));
       close(rightFlange.x + rightFlange.width - leftFlange.x, design.globals.gauge / 1000);
       assert.equal(
         side.some((n) => n.props?.["data-wheel-flange"]),
@@ -1206,8 +1213,8 @@ test("minor UI changes group train-wide and door fields and keep Reverse as a pl
   const sidebar = all(harness(() => StatsSidebar({ designer: h.get() })).render());
   const row = sidebar.find(n => n.props?.className === "stat" && all(n).some(c => c.type === "dt" && c.props.children[0] === "Cars"));
   assert.equal(all(row).find(n => n.props?.value).props.value, "1 (2) · 2–6");
-  const physical = harness(() => PhysicalTab({ designer: h.get() }));
-  const notes = () => all(physical.render()).find(n => n.type === "textarea");
+  const general = harness(() => GeneralTab({ designer: h.get() }));
+  const notes = () => all(general.render()).find(n => n.type === "textarea");
   notes().props.onChange({ target: { value: "Train-specific notes\nSecond line" } });
   assert.equal(notes().props.value, "Train-specific notes\nSecond line");
 });
@@ -1237,19 +1244,20 @@ test("front rail sections preserve rail height, gauge and wheel contact across w
     for (const diameter of [300, 1100]) {
       const tree = all(FrontView({ globals: design.globals, layouts: [layout], diameter }));
       const rails = tree.filter(n => n.props?.["data-rail-top"]);
-      const cores = tree.filter(n => n.props?.["data-wheel-core"]);
-      const flanges = tree.filter(n => n.props?.["data-wheel-flange"]);
+      const wheels = tree.filter(n => n.props?.["data-front-wheel"]);
+      const cores = wheels.map(n => polygonBounds(n, [0, 1, 4, 5]));
+      const flanges = wheels;
       assert.equal(tree.filter(n => n.props?.["data-rail-profile"]).length, 2);
       close(rails[1].props.x1 - rails[0].props.x2, gauge / 1000);
       close((rails[0].props.x2 + rails[1].props.x1) / 2, width / 2);
       for (let i = 0; i < 2; i++) {
-        const rail = rails[i].props, core = cores[i].props, flange = polygonBounds(flanges[i]);
+        const rail = rails[i].props, core = cores[i], flange = polygonBounds(flanges[i], [1, 2, 3, 4]);
         close(rail.y1, design.globals.maxHeight);
         close(core.y + core.height, rail.y1);
         assert.ok(core.x <= rail.x1 + 1e-8 && core.x + core.width >= rail.x2 - 1e-8);
         if (i === 0) close(flange.x, rail.x2);
         else close(flange.x + flange.width, rail.x1);
-        const points = flanges[i].props.points.split(" ").map(point => point.split(",").map(Number));
+        const points = flanges[i].props.points.split(" ").map(point => point.split(",").map(Number)).slice(1, 5);
         close(points[0][0], points[3][0]);
         close(points[1][0], points[2][0]);
         close(points[0][1], core.y);
@@ -1259,4 +1267,126 @@ test("front rail sections preserve rail height, gauge and wheel contact across w
       }
     }
   }
+});
+
+test("preset selection loads immediately, tracks edits and preserves state when discard is cancelled", (t) => {
+  let allow = false, prompts = 0;
+  const previousWindow = globalThis.window;
+  globalThis.window = { confirm: () => { prompts++; return allow; } };
+  t.after(() => { if (previousWindow === undefined) delete globalThis.window; else globalThis.window = previousWindow; });
+  const d = designerHarness();
+  const h = harness(() => usePresets({ design: d.get().design, onLoad: p => d.get().applyPreset(p) }));
+  assert.equal(h.render().hasUnsavedChanges, true);
+  h.render().setPresetName("First");
+  h.render().savePreset();
+  d.get().updateType({ length: 24 });
+  h.render().setPresetName("Second");
+  h.render().savePreset();
+  assert.equal(h.render().hasUnsavedChanges, false);
+  h.render().loadPreset("First");
+  assert.equal(prompts, 0);
+  assert.equal(d.get().type.length, 20);
+  assert.equal(h.render().chosenPreset, "First");
+  assert.equal(h.render().hasUnsavedChanges, false);
+  d.get().updateNotes("Unsaved note");
+  h.render().loadPreset("Second");
+  assert.equal(prompts, 1);
+  assert.equal(d.get().design.notes, "Unsaved note");
+  assert.equal(h.render().chosenPreset, "First");
+  assert.equal(h.render().presetName, "First");
+  allow = true;
+  h.render().loadPreset("Second");
+  assert.equal(prompts, 2);
+  assert.equal(d.get().type.length, 24);
+  assert.equal(d.get().design.notes, "");
+  assert.equal(h.render().chosenPreset, "Second");
+  assert.equal(h.render().hasUnsavedChanges, false);
+  h.render().setPresetName("Renamed");
+  assert.equal(h.render().hasUnsavedChanges, true);
+});
+test("default presets populate the library without replacing the design or same-name presets", async (t) => {
+  let files = [], bad = false;
+  const defaults = { Existing: { version: 2, name: "Existing", design: initialDesign() },
+    Added: { version: 2, name: "Added", design: initialDesign() } };
+  t.mock.method(globalThis, "fetch", async url => {
+    if (url === "./presets/index.json") return new Response(JSON.stringify(files));
+    if (bad) return new Response("Invalid JSON");
+    return new Response(JSON.stringify(defaults[url.includes("Added") ? "Added" : "Existing"]));
+  });
+  const d = designerHarness();
+  const h = harness(() => usePresets({ design: d.get().design, onLoad() { throw Error("Must not load a design"); } }));
+  h.render().setPresetName("Existing");
+  d.get().updateType({ length: 24 });
+  h.render().savePreset();
+  await h.render().loadDefaults();
+  assert.match(h.render().presetStatus, /No default presets/);
+  files = ["Existing.json", "Added.json"];
+  const pending = h.render().loadDefaults();
+  assert.equal(h.render().busy, true);
+  await pending;
+  assert.equal(h.render().busy, false);
+  assert.equal(h.render().presets.length, 2);
+  assert.equal(h.render().presets.find(p => p.name === "Existing").design.carTypes[0].length, 24);
+  assert.equal(d.get().type.length, 24);
+  assert.equal(h.render().chosenPreset, "Existing");
+  await h.render().loadDefaults();
+  assert.equal(h.render().presets.length, 2);
+  assert.match(h.render().presetStatus, /Added 0/);
+  bad = true;
+  await h.render().loadDefaults();
+  assert.equal(h.render().presetError, true);
+  assert.equal(h.render().presets.length, 2);
+});
+
+test("enabling a cab enables driving and its minimum length without making driving require a cab", () => {
+  const h = designerHarness();
+  h.get().updateEnd(0, { driving: true });
+  assert.equal(h.get().type.ends[0].kind, "occupied");
+  h.get().updateEnd(0, { driving: false });
+  h.get().updateEnd(0, { kind: "cab" });
+  for (const end of h.get().layout.ends) {
+    assert.equal(end.config.driving, true);
+    assert.equal(end.config.aisle, false);
+    assert.equal(end.config.length, 1);
+  }
+  const diagram = () => all(harness(() => TrainBlueprint({ globals: h.get().design.globals,
+    layout: h.get().layout, view: "top-down" })).render());
+  assert.equal(diagram().filter(n => n.props?.["data-cab-icon"]).length, 2);
+  h.get().updateGlobal("drivingGangway", true);
+  assert.equal(diagram().filter(n => n.props?.["data-cab-icon"]).length, 4);
+});
+
+test("cab width and length errors are grouped, saved as invalid, and highlighted on the plan", () => {
+  const h = designerHarness();
+  h.get().updateEnd(0, { kind: "cab" });
+  h.get().updateGlobal("width", 2.2);
+  assert.equal(h.get().stats.cabErrors.length, 0); // A single full-width cab fits.
+  h.get().updateGlobal("drivingGangway", true);
+  assert.equal(h.get().stats.cabErrors.length, 2);
+  assert.ok(h.get().errorGroups.some(group => group.id === "cabs" && group.errors.length === 2));
+  const diagram = () => all(harness(() => TrainBlueprint({ globals: h.get().design.globals,
+    layout: h.get().layout, view: "top-down" })).render());
+  const highlights = diagram().filter(n => n.props?.["data-cab-error"]);
+  assert.equal(highlights.length, 2);
+  for (const rect of highlights) {
+    assert.equal(rect.props.stroke, "var(--diagram-error)");
+    assert.equal(rect.props.fill, "var(--diagram-error)");
+  }
+  h.get().updateGlobal("width", 2.8);
+  assert.equal(h.get().stats.cabErrors.length, 0);
+  h.get().updateGlobal("gangwayWidth", 1.2);
+  assert.equal(h.get().stats.cabErrors.length, 2); // Minimum aisle fits, actual gangway doesn't.
+  assert.match(h.get().stats.cabErrors[0], /plus the 1.2 m gangway/);
+  h.get().updateGlobal("gangwayWidth", 0.5);
+  h.get().updateGlobal("aisleWidth", 1.2);
+  assert.equal(h.get().stats.cabErrors.length, 2); // Check minimum aisle width too.
+  assert.match(h.get().stats.cabErrors[0], /plus the 1.2 m minimum aisle/);
+  h.get().updateGlobal("drivingGangway", false);
+  h.get().updateEnd(0, { aisle: false });
+  h.get().updateDoors("mid-0", { front: 0.5 });
+  assert.equal(h.get().type.doors["mid-0"].front, 0.5);
+  assert.ok(h.get().stats.cabErrors.some(error => /length/.test(error)));
+  const end = h.get().layout.ends[0];
+  assert.ok(end.config.length < 1);
+  assert.equal(h.get().layout.doors[0].x, 0.5);
 });

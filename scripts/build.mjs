@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { defaultPresetFiles } from "./default-presets.mjs";
 import { jsxOptions } from "./jsx.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -35,7 +36,11 @@ for (const asset of [
     recursive: true,
   });
 }
-await cp(path.join(root, "presets"), path.join(output, "presets"), { recursive: true });
+await mkdir(path.join(output, "presets"), { recursive: true });
+const defaultFiles = await defaultPresetFiles(root);
+for (const file of defaultFiles)
+  await cp(path.join(root, "presets", file), path.join(output, "presets", file));
+await writeFile(path.join(output, "presets/index.json"), JSON.stringify(defaultFiles));
 const html = await readFile(path.join(root, "index.html"), "utf8");
 await writeFile(path.join(output, "index.html"), html.replace("./src/main.jsx", "./src/main.js"));
 console.log("Built static app in dist/");
