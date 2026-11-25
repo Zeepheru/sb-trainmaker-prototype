@@ -6,4 +6,4 @@ Ask for confirmations proactively, if there are ambiguities in the described ins
 
 For the prototype, compatibility with existing presets is not required. Model and storage schemas can be completely revised with no provisions for compatibility.
 
-Summarize all changes made in ./local/staged-changes.md, to be used for commit descriptions.
+Log a summary of all changes made in ./local/staged-changes.md, ## List of Changes. When instructed to summarize commits, check git diffs against ## List of Changes, then produce a condensed commit message in ## Commit Summary. Clear ## List of Changes.
