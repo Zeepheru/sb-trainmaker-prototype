@@ -1441,3 +1441,18 @@ test("set previews use per-instance footprints without adding side-profile const
     assert.equal(preview.props.bogieEnvelopes, undefined);
   });
 });
+
+test("symmetric deck offset labels omit front while asymmetric labels retain direction", () => {
+  const h = designerHarness();
+  const page = harness(() => CarsTab({ designer: h.get() }));
+  const labels = () => all(page.render()).filter(n => n.props?.id?.startsWith("deck-offset-")).map(n => n.props.label);
+  for (const [mode, expected] of [["low", ["Transition offset"]], ["double-uniform", ["Stair offset"]],
+    ["double-two", ["Section start", "Section end"]]]) {
+    h.get().updateType({ mode, length: 30 });
+    assert.deepEqual(labels(), expected);
+    h.get().updateType({ symmetric: false });
+    assert.ok(labels()[0].startsWith("Front"));
+    assert.ok(labels().some(label => label.startsWith("Rear")));
+    h.get().updateType({ symmetric: true });
+  }
+});

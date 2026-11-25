@@ -171,3 +171,17 @@ test('per-instance footprints keep errors local and reverse into canonical type 
   close(r.carEnvelopes.second[0].x,2.5-r.bogies[1].width/2);
   assert.ok(r.typeEnvelopes['type-1'].some(e=>e.invalid));
 });
+
+test('small seating remainders bridge wheel-housing coverage beside cab and occupied ends',()=>{
+  for(const kind of ['cab','occupied']) {
+    let d=editGlobal(initialDesign(),'uniformLowFloor',true);
+    d=editCarType(d,'type-1',{doors:{'lower-0':{count:0,front:1,rear:1}},
+      ends:d.carTypes[0].ends.map(e=>({...e,kind,length:1.3}))});
+    for(const section of calculateCar(d.globals,d.carTypes[0]).sections)
+      d.carTypes[0].sections[section.key]={type:'transverse',seatsPerRow:2,occupiedWidth:1,direction:'right'};
+    d=normalizeDesign(d);
+    assert.deepEqual(report(d).errors,[],kind);
+    d=editCarType(d,'type-1',{ends:d.carTypes[0].ends.map(e=>({...e,length:1.2}))});
+    assert.ok(report(d).errors.some(e=>e.includes('coverage')),kind);
+  }
+});

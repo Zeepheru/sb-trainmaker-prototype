@@ -94,6 +94,7 @@ export const ASSUMPTIONS = {
   seatDepth: 0.5,
   minSection: 0.3,
   boxGap: 0.6,
+  minStandingLength: 0.25, // lengthwise seat-bank gaps must exceed this to count as standing
   seatEdgeClearance: 0.25, // clearance beyond the exposed front edge of a seating bank
 };
 export const SEATING_TYPES = {

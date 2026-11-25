@@ -35,7 +35,7 @@ Sidebar may need some stat to show lengths of trains/number of sets
 
 ### Future
 
-Allowing longi seating for ULF raised rail sections - currently there are problems with transverse seating's standable gap as well
+Allowing longi seating for ULF raised rail sections - currently there are problems with transverse seating's standable gap as well. This would require, yet again, even more automatic offsets or manually-set offsets.
 
 Special red color for errors tab?
 

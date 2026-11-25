@@ -220,3 +220,8 @@ Driving-end areas with an enabled end aisle use the train-wide minimum aisle wid
 
 
 Top-down views show only invalid bogie constraint footprints, using the same unfilled dashed red outlines as Cars side-profile errors. They appear on the lower/mid deck plane only, spanning the full external car width for conventional floors. Uniform-low-floor errors use two side bands whose widths match the sidebar wheel housings, leaving the center aisle unmarked. Cars uses the existing union across occurrences of a type; Sets uses each instance's actual bogie intersections, mirrored with reversed cars. Overlays do not intercept section selection.
+
+
+Lengthwise free margins around longitudinal, transverse, and box seat banks count as standing only when they exceed `ASSUMPTIONS.minStandingLength` (0.25 m). Margins at or below that threshold extend the bank's non-standing footprint to its section boundary, retaining its transverse depth. Required seat-edge buffers remain included before measuring the free margin. Seat positions and counts do not change; standing area, hatching, capacity, and uniform-low-floor housing coverage use the extended footprint. This rule is independent of the adjacent section type; explicitly Empty sections remain standing. Cab and occupied end footprints already qualify as wheel-housing coverage, including where they meet these extended seating footprints.
+
+With longitudinal symmetry enabled, deck-section offset labels omit Front: Transition offset, Stair offset, and Section start/end. Asymmetric layouts retain directional labels.

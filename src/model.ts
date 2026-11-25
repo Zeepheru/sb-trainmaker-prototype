@@ -338,6 +338,19 @@ export function calculate(
         );
       }
     }
+    // Reserve small lengthwise remainders at seat-bank edges without moving
+    // seats or changing their required clearances. Adjacent section types do not matter.
+    if (["longitudinal", "transverse", "box"].includes(config.type)) {
+      for (const footprint of occupied) {
+        const leading = footprint.x - usableStart;
+        const trailing = usableStart + usableLength - footprint.x - footprint.width;
+        if (leading > EPS && leading <= A.minStandingLength + EPS) {
+          footprint.x = usableStart;
+          footprint.width += leading;
+        }
+        if (trailing > EPS && trailing <= A.minStandingLength + EPS) footprint.width += trailing;
+      }
+    }
     const sectionRect = { x: start, y: sideY, width: length, height: sideWidth };
     const occupiedArea = rectangleUnionArea(occupied);
     const hitAreas = length > EPS ? [sectionRect] : [];

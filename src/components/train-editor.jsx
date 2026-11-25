@@ -812,8 +812,10 @@ export function CarsTab({ designer: d }) {
                 id={`deck-offset-${i}`}
                 label={
                   doubleTwo
-                    ? ["Front section start", "Front section end", "Rear section start", "Rear section end"][i]
-                    : `${i === 0 ? "Front" : "Rear"} ${t.mode === "double-uniform" ? "stair" : "transition"} offset`
+                    ? (t.symmetric ? ["Section start", "Section end"] : ["Front section start", "Front section end", "Rear section start", "Rear section end"])[i]
+                    : t.symmetric
+                      ? `${t.mode === "double-uniform" ? "Stair" : "Transition"} offset`
+                      : `${i === 0 ? "Front" : "Rear"} ${t.mode === "double-uniform" ? "stair" : "transition"} offset`
                 }
                 value={t.offsets[i]}
                 max={layout.physicalLength}

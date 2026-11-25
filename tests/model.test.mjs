@@ -16,8 +16,8 @@ test("default capacity and reserved longitudinal clearances", () => {
   const r = calculate(DEFAULTS);
   assert.equal(r.seats, 68);
   close(r.floorArea, 51.48);
-  close(r.occupiedArea, 22.95);
-  close(r.standingArea, 28.53);
+  close(r.occupiedArea, 23.4);
+  close(r.standingArea, 28.08);
 });
 test("empty sections make the entire interior available, including vestibules", () => {
   const r = calculate(DEFAULTS, configs(DEFAULTS, "empty"));
@@ -89,9 +89,12 @@ test("same-direction transverse seating reserves front-edge clearance once per b
     const frontEdge = Math.max(...section.seats.map((seat) => seat.x + seat.width));
     const backEdge = Math.min(...section.seats.map((seat) => seat.x));
     const footprint = section.occupied[0];
-    close(footprint.x, backEdge);
-    close(footprint.x + footprint.width - frontEdge, A.seatEdgeClearance);
-    close(footprint.width, (rows - 1) * c.seatPitch + A.seatDepth + A.seatEdgeClearance);
+    const seatingLength = (rows - 1) * c.seatPitch + A.seatDepth + A.seatEdgeClearance;
+    const gap = (section.length - seatingLength) / 2;
+    const padding = gap <= A.minStandingLength + 1e-8 ? gap : 0;
+    close(footprint.x, backEdge - padding);
+    close(footprint.x + footprint.width - frontEdge, A.seatEdgeClearance + padding);
+    close(footprint.width, seatingLength + 2 * padding);
     close(footprint.x - section.start, section.start + section.length - footprint.x - footprint.width);
     close(section.occupiedArea, footprint.width * section.config.seatsPerRow * c.seatWidth);
     close(section.standingArea, section.length * section.width - section.occupiedArea);
@@ -368,11 +371,11 @@ test("occupied widths and seat counts resolve together on both sides without blo
 
 test("standing density converts whole-car area to whole passengers plus seated capacity", () => {
   const standard = calculate(DEFAULTS);
-  assert.equal(standard.standingPassengers, 114);
-  assert.equal(standard.totalPassengers, 182);
+  assert.equal(standard.standingPassengers, 112);
+  assert.equal(standard.totalPassengers, 180);
   const fractional = calculate({ ...DEFAULTS, standingDensity: 5 });
-  assert.equal(fractional.standingPassengers, 142);
-  assert.equal(fractional.totalPassengers, 210);
+  assert.equal(fractional.standingPassengers, 140);
+  assert.equal(fractional.totalPassengers, 208);
   assert.equal(fractional.standingArea, standard.standingArea);
   assert.deepEqual(fractional.sections, standard.sections);
   const empty = calculate(DEFAULTS, configs(DEFAULTS, "empty"));
@@ -526,5 +529,25 @@ test("end regions own their whole length, including passages wider than the seat
       r.standingArea,
     );
     assert.ok(calculate(c, configs(c, type), false).endAreas.every((end) => end.standingArea === 0));
+  }
+});
+
+test("lengthwise standing gaps must exceed 0.25 m around seat banks, after seat buffers", () => {
+  assert.equal(A.minStandingLength, 0.25);
+  for (const type of ["longitudinal", "transverse", "box"]) {
+    const used = type === "longitudinal" ? 0.6 : type === "transverse" ? A.seatDepth + A.seatEdgeClearance : 2 * A.seatDepth + A.boxGap;
+    for (const gap of [0.1, 0.25, 0.251]) {
+      const c = { ...DEFAULTS, seatWidth: 0.6, doorCount: 0, length: used + 2 * gap + 2 * A.wall };
+      const layout = calculate(c, configs(c, type, 1));
+      for (const section of layout.sections) {
+        const footprint = section.occupied[0];
+        close(footprint.x - section.start, gap > 0.25 ? gap : 0);
+        close(section.start + section.length - footprint.x - footprint.width, gap > 0.25 ? gap : 0);
+        close(footprint.width, gap > 0.25 ? used : used + 2 * gap);
+        close(Math.min(...section.seats.map(s => s.x)), section.start + gap);
+      }
+      const empty = calculate(c, configs(c, "empty"));
+      close(empty.standingArea, empty.floorArea);
+    }
   }
 });
