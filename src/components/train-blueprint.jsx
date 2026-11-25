@@ -25,6 +25,7 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
     right = left + gauge;
   const wheel = wheelGeometry(diameter);
   const axleY = h - wheel.radius;
+  const axleThickness = 0.15 * diameter / 1000;
   return (
     <svg
       className='front-view drawing'
@@ -63,13 +64,13 @@ export function FrontView({ globals: g, layouts, diameter = 650, aisleError = fa
           x={side === 0 ? 0 : g.width - width} y={h - top} width={width} height={housingHeight}
           fill='none' stroke={aisleError ? 'var(--diagram-error)' : 'currentColor'} strokeDasharray='.05 .05' />;
       })}
-      {!g.uniformLowFloor && <line
+      {!g.uniformLowFloor && <rect
         data-wheel-axle
-        x1={left - wheel.treadWidth / 2}
-        x2={right + wheel.treadWidth / 2}
-        y1={axleY}
-        y2={axleY}
-        strokeWidth='.07'
+        x={left - wheel.treadWidth / 2}
+        y={axleY - axleThickness / 2}
+        width={gauge + wheel.treadWidth}
+        height={axleThickness}
+        fill='var(--diagram-occupied)'
       />}
       {[left - wheel.treadWidth, right].map((x, i) => (
         <g key={i}>

@@ -847,7 +847,11 @@ test("sidebar wheel cores use the configured diameter; car interiors show no ill
         false,
       );
       const axle = front.find((n) => n.props?.["data-wheel-axle"]);
-      close(axle.props.y1, design.globals.maxHeight - radius);
+      assert.equal(axle.type, "rect");
+      close(axle.props.y + axle.props.height / 2, design.globals.maxHeight - radius);
+      close(axle.props.height, 0.15 * design.bogies.diameter / 1000);
+      assert.equal(axle.props.fill, frontWheels[0].props.fill);
+      assert.equal(axle.props.strokeWidth, frontWheels[0].props.strokeWidth);
       for (const [tree, railHeight] of [[front, design.globals.maxHeight], [side, layout.height]]) {
         for (const rail of tree.filter((n) => n.props?.["data-rail-top"])) {
           close(rail.props.y1, railHeight);
