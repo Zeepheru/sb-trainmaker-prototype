@@ -227,7 +227,7 @@ function drawProfile(g, layout, reversed, envelopes = []) {
     </>
   );
 }
-function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, readOnly }) {
+function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, readOnly, envelopes }) {
   const L = layout.physicalLength,
     W = g.width;
   const hasUpper = layout.decks.some((d) => d.level === "upper");
@@ -466,6 +466,16 @@ function drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, read
             ))}
           </g>
         ))}
+        {envelopes.filter(envelope => envelope.invalid).flatMap((envelope, i) => {
+          const housingWidth = (W - g.gauge / 1000) / 2 + 0.2;
+          const bands = g.uniformLowFloor
+            ? [{ y: 0, height: housingWidth }, { y: W - housingWidth, height: housingWidth }]
+            : [{ y: 0, height: W }];
+          return bands.map((band, side) => <rect key={`bogie-${i}-${side}`} data-bogie-footprint data-invalid
+            x={envelope.x} y={band.y + (hasUpper ? W + 0.9 : 0)}
+            width={envelope.width} height={band.height}
+            fill='none' stroke='var(--diagram-error)' strokeDasharray='.08 .06' pointerEvents='none' />);
+        })}
       </g>
       {hasUpper && (
         <g>
@@ -492,6 +502,7 @@ export function TrainBlueprint({
   readOnly = false,
   setFrame,
   bogieEnvelopes = [],
+  topDownBogieEnvelopes = bogieEnvelopes,
 }) {
   const id = useId().replace(/:/g, "");
   const L = layout.physicalLength,
@@ -541,7 +552,7 @@ export function TrainBlueprint({
             role={view === "both" ? "group" : undefined}
             aria-label={view === "both" ? "Car interior plan" : undefined}
           >
-            {drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, readOnly })}
+            {drawTopDown({ g, layout, id, selected, onSection, onEnd, reversed, readOnly, envelopes: topDownBogieEnvelopes })}
           </g>
         )}
       </svg>

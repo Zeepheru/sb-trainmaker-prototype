@@ -87,6 +87,7 @@ export interface BogieReport {
   bogies: PlacedBogie[];
   errors: string[];
   typeEnvelopes: Record<string, BogieLimit[]>;
+  carEnvelopes: Record<string, BogieLimit[]>;
   aisleError: boolean;
   length: number;
 }
@@ -178,11 +179,14 @@ export function calculateBogies(design: Design, layouts: Record<string, CarLayou
     if (own.length > 2) for (const bogie of own) error(bogie, `Car ${car.index + 1}: more than two bogie envelopes overlap this car.`);
   }
   const typeEnvelopes: Record<string, BogieLimit[]> = Object.fromEntries(design.carTypes.map(t => [t.id, []]));
+  const carEnvelopes: Record<string, BogieLimit[]> = Object.fromEntries(cars.map(car => [car.id, []]));
   for (const car of cars) for (const bogie of bogies) {
     const hit = intersection(bogie, car);
     if (hit.end - hit.start <= EPS) continue;
-    typeEnvelopes[car.typeId].push({ x: car.reversed ? car.length - hit.end + car.start : hit.start - car.start,
-      width: hit.end - hit.start, height: bogie.height, invalid: bogie.errors.length > 0 });
+    const envelope = { x: car.reversed ? car.length - hit.end + car.start : hit.start - car.start,
+      width: hit.end - hit.start, height: bogie.height, invalid: bogie.errors.length > 0 };
+    typeEnvelopes[car.typeId].push(envelope);
+    carEnvelopes[car.id].push(envelope);
   }
   // Union envelopes across all occurrences, preserving which portions are invalid.
   for (const id of Object.keys(typeEnvelopes)) {
@@ -200,5 +204,5 @@ export function calculateBogies(design: Design, layouts: Record<string, CarLayou
   }
   const errors = bogies.flatMap(bogie => bogie.errors.map(message => `${bogie.id}: ${message}`));
   if (aisleError) errors.push(`Wheel housings leave ${(gauge - 0.4).toFixed(2)} m for the aisle; at least ${g.aisleWidth.toFixed(2)} m is required.`);
-  return { bogies, errors, typeEnvelopes, aisleError, length: cars.at(-1)!.slotEnd };
+  return { bogies, errors, typeEnvelopes, carEnvelopes, aisleError, length: cars.at(-1)!.slotEnd };
 }

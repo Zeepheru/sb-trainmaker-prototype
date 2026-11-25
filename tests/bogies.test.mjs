@@ -156,3 +156,18 @@ test('rear overrides inherit once and preserve their saved value while disabled'
   d=normalizeDesign(editBogies(d,{rearOverride:true}));
   assert.equal(d.bogies.rearOffset,4);
 });
+
+test('per-instance footprints keep errors local and reverse into canonical type coordinates',()=>{
+  let d=consist([20]);
+  Object.assign(d.carTypes[0],{mode:'low',offsets:[5,5,2,2]});
+  d.cars.push({id:'second',typeId:'type-1',reversed:true});
+  d=normalizeDesign(d);
+  d=normalizeDesign(editBogies(d,{mode:'equal',count:2,frontOffset:8,rearOverride:true,rearOffset:2.5}));
+  const r=report(d);
+  assert.equal(r.carEnvelopes['car-1'].length,1);
+  assert.equal(r.carEnvelopes.second.length,1);
+  assert.equal(r.carEnvelopes['car-1'][0].invalid,true);
+  assert.equal(r.carEnvelopes.second[0].invalid,false);
+  close(r.carEnvelopes.second[0].x,2.5-r.bogies[1].width/2);
+  assert.ok(r.typeEnvelopes['type-1'].some(e=>e.invalid));
+});

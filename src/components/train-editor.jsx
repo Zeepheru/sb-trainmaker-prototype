@@ -265,6 +265,7 @@ export function SetNavigator({ designer: d, view = "simplified", fitAll = true, 
                   reversed={car.reversed}
                   view={view}
                   setFrame={setFrame}
+                  topDownBogieEnvelopes={d.bogies.carEnvelopes[car.id]}
                   readOnly
                 />
               )}

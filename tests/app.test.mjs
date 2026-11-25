@@ -1390,3 +1390,54 @@ test("cab width and length errors are grouped, saved as invalid, and highlighted
   assert.ok(end.config.length < 1);
   assert.equal(h.get().layout.doors[0].x, 0.5);
 });
+
+test("top-down bogie errors use full-width outlines only on the lower/mid deck", () => {
+  const h = designerHarness();
+  h.get().updateType({ mode: "double-uniform" });
+  const bogieEnvelopes = [
+    { x: 2, width: 3, height: 0.8, invalid: true },
+    { x: 12, width: 3, height: 0.8, invalid: false },
+  ];
+  const tree = all(harness(() => TrainBlueprint({ globals: h.get().design.globals, layout: h.get().layout,
+    view: "both", reversed: true, bogieEnvelopes })).render());
+  const footprints = tree.filter(n => n.props?.["data-bogie-footprint"]);
+  assert.equal(footprints.length, 1);
+  const rect = footprints[0].props;
+  assert.equal(rect.x, 2);
+  assert.equal(rect.width, 3);
+  assert.equal(rect.y, h.get().design.globals.width + 0.9);
+  assert.equal(rect.height, h.get().design.globals.width);
+  assert.equal(rect.pointerEvents, "none");
+  const side = tree.find(n => n.props?.["data-bogie-envelope"] && n.props["data-invalid"]).props;
+  for (const key of ["fill", "stroke", "strokeDasharray"]) assert.equal(rect[key], side[key]);
+  assert.ok(tree.some(n => n.type === "g" && n.props.transform?.includes("scale(-1 1)") &&
+    all(n).includes(footprints[0])));
+});
+test("uniform-low-floor bogie error widths match the sidebar wheel housings", () => {
+  const h = designerHarness();
+  h.get().updateGlobal("uniformLowFloor", true);
+  const d = h.get(), bogieEnvelopes = [{ x: 1, width: 2, height: 0.8, invalid: true }];
+  const plan = all(harness(() => TrainBlueprint({ globals: d.design.globals, layout: d.layout,
+    view: "top-down", bogieEnvelopes })).render());
+  const footprints = plan.filter(n => n.props?.["data-bogie-footprint"]);
+  const front = all(FrontView({ globals: d.design.globals, layouts: [d.layout] }));
+  const housings = front.filter(n => n.props?.["data-wheel-housing"]);
+  assert.equal(footprints.length, 2);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(footprints[i].props.height, housings[i].props.width);
+    assert.equal(footprints[i].props.y, housings[i].props.x);
+    assert.equal(footprints[i].props.width, 2);
+  }
+});
+test("set previews use per-instance footprints without adding side-profile constraint outlines", () => {
+  const h = designerHarness();
+  h.get().addInstance(1);
+  const d = h.get();
+  const tree = all(harness(() => SetNavigator({ designer: d, view: "both" })).render());
+  const previews = tree.filter(n => n.type === TrainBlueprint);
+  assert.equal(previews.length, 2);
+  previews.forEach((preview, i) => {
+    assert.equal(preview.props.topDownBogieEnvelopes, d.bogies.carEnvelopes[d.design.cars[i].id]);
+    assert.equal(preview.props.bogieEnvelopes, undefined);
+  });
+});
