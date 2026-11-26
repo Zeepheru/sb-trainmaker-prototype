@@ -1,0 +1,158 @@
+{
+  "version": 2,
+  "name": "REM Saint Laurent",
+  "invalid": false,
+  "design": {
+    "notes": "",
+    "globals": {
+      "width": 2.95,
+      "interCarGap": 0.9,
+      "maxHeight": 3.9,
+      "midFloorHeight": 1.15,
+      "lowerFloorHeight": null,
+      "cabinHeight": 2,
+      "gauge": 1435,
+      "doorWidth": 1.45,
+      "aisleWidth": 0.6,
+      "gangwayWidth": 1.4,
+      "seatWidth": 0.45,
+      "seatPitch": 0.8,
+      "standingDensity": 6,
+      "minSets": 1,
+      "maxSets": 2,
+      "maxSpeed": 90,
+      "a0": 1.12,
+      "a1": 1.12,
+      "v1": 31,
+      "v2": 61,
+      "exponent": 2,
+      "deceleration": 1.34,
+      "carCost": 2700000,
+      "trainHourlyCost": 250,
+      "carHourlyCost": 25,
+      "uniformLowFloor": false,
+      "standingAllowed": true,
+      "showStanding": true,
+      "drivingGangway": false,
+      "nonDrivingGangway": true
+    },
+    "carTypes": [
+      {
+        "cabinHeights": {
+          "lower": {
+            "enabled": false,
+            "value": null
+          },
+          "upper": {
+            "enabled": false,
+            "value": null
+          }
+        },
+        "id": "type-1",
+        "name": "Car",
+        "length": 19.1,
+        "symmetric": false,
+        "mode": "uniform",
+        "heightMode": "custom",
+        "externalHeight": 3.8,
+        "offsets": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ends": [
+          {
+            "length": 1.1,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": true
+          },
+          {
+            "length": 1.2,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          }
+        ],
+        "doors": {
+          "mid-0": {
+            "count": 3,
+            "front": 2.5,
+            "rear": 2.5
+          }
+        },
+        "sections": {
+          "mid-0:0:0": {
+            "type": "empty",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:0:1": {
+            "type": "empty",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:1:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:1:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:2:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:2:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:3:0": {
+            "type": "empty",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:3:1": {
+            "type": "empty",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          }
+        }
+      }
+    ],
+    "cars": [
+      {
+        "id": "car-1",
+        "typeId": "type-1",
+        "reversed": false
+      },
+      {
+        "id": "car-2",
+        "typeId": "type-1",
+        "reversed": true
+      }
+    ],
+    "defaultTypeId": "type-1",
+    "bogies": {
+      "diameter": 840,
+      "axles": 2,
+      "wheelbase": 2.3,
+      "mode": "standard",
+      "alignment": "offset",
+      "offset": 3.2,
+      "centerDistance": 14.7,
+      "frontOffset": 2.5,
+      "rearOffset": 2.5,
+      "rearOverride": false,
+      "rearInitialized": false,
+      "count": 2,
+      "articulatedAxles": 2
+    }
+  }
+}

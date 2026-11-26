@@ -1,0 +1,155 @@
+{
+  "version": 2,
+  "name": "BART",
+  "invalid": false,
+  "design": {
+    "notes": "Simplified internal layout",
+    "globals": {
+      "width": 3.2,
+      "interCarGap": 0.9,
+      "maxHeight": 3.2,
+      "midFloorHeight": 1,
+      "lowerFloorHeight": null,
+      "cabinHeight": 2,
+      "gauge": 1676,
+      "doorWidth": 1.5,
+      "aisleWidth": 0.6,
+      "gangwayWidth": 1,
+      "seatWidth": 0.51,
+      "seatPitch": 0.8,
+      "standingDensity": 6,
+      "minSets": 1,
+      "maxSets": 2,
+      "maxSpeed": 129,
+      "a0": 1.1,
+      "a1": 1.1,
+      "v1": 40,
+      "v2": 60,
+      "exponent": 2,
+      "deceleration": 1.2,
+      "carCost": 2700000,
+      "trainHourlyCost": 250,
+      "carHourlyCost": 25,
+      "uniformLowFloor": false,
+      "standingAllowed": true,
+      "showStanding": true,
+      "drivingGangway": false,
+      "nonDrivingGangway": true
+    },
+    "carTypes": [
+      {
+        "cabinHeights": {
+          "lower": {
+            "enabled": false,
+            "value": null
+          },
+          "upper": {
+            "enabled": false,
+            "value": null
+          }
+        },
+        "id": "type-1",
+        "name": "E",
+        "length": 21,
+        "symmetric": true,
+        "mode": "uniform",
+        "heightMode": "maximum",
+        "externalHeight": 3.2,
+        "offsets": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "ends": [
+          {
+            "length": 0.8,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          },
+          {
+            "length": 0.8,
+            "kind": "occupied",
+            "aisle": true,
+            "driving": false
+          }
+        ],
+        "doors": {
+          "mid-0": {
+            "count": 3,
+            "front": 3.5,
+            "rear": 3.5
+          }
+        },
+        "sections": {
+          "mid-0:0:0": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:0:1": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:1:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:1:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:2:0": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:2:1": {
+            "type": "longitudinal",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8
+          },
+          "mid-0:3:0": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "left"
+          },
+          "mid-0:3:1": {
+            "type": "transverse",
+            "seatsPerRow": 2,
+            "occupiedWidth": 0.8,
+            "direction": "left"
+          }
+        }
+      }
+    ],
+    "cars": [
+      {
+        "id": "car-1",
+        "typeId": "type-1",
+        "reversed": false
+      }
+    ],
+    "defaultTypeId": "type-1",
+    "bogies": {
+      "diameter": 760,
+      "axles": 2,
+      "wheelbase": 2.15,
+      "mode": "standard",
+      "alignment": "offset",
+      "offset": 3.2,
+      "centerDistance": 14.7,
+      "frontOffset": 2.5,
+      "rearOffset": 2.5,
+      "rearOverride": false,
+      "rearInitialized": false,
+      "count": 2,
+      "articulatedAxles": 2
+    }
+  }
+}
